@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AXI-Stream Network Explorer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>AXI-Stream Network Explorer</title>
+<script src="./ds-base.js"></script>
+<style>html,body{margin:0;padding:0;background:oklch(0.145 0.012 258)}*{box-sizing:border-box}a{color:oklch(0.78 0.14 255);text-decoration:none}a:hover{color:oklch(0.86 0.11 255)}::selection{background:oklch(0.78 0.14 255 / 0.30)}::-webkit-scrollbar{height:10px;width:10px}::-webkit-scrollbar-thumb{background:oklch(0.34 0.01 258);border-radius:6px}::-webkit-scrollbar-thumb:hover{background:oklch(0.42 0.01 258)}::-webkit-scrollbar-track{background:transparent}</style>
+</helmet>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ExplorerShell" protocol="AXI-Stream" title="Network Explorer" crumbs="{{ crumbs }}" status-line="{{ statusLine }}" status-note="{{ statusNote }}" views="{{ views }}" active-view="{{ view }}" on-view="{{ onView }}" nav-note="Blocks are generic AXI4-Stream parts (register slice, FIFO, switch), not a specific product. Signal names follow the AMBA AXI-Stream Protocol Specification (IHI 0051)." clock="{{ clock }}" hint-size="100%,100vh">
+
+
+<sc-if value="{{ isNetwork }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.78 0.14 255)">NETWORK · AXI4-STREAM</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">{{ levelTitle }}</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">AXI4-Stream has no address, no read, no write and no response. One channel carries a one-way flow of bytes from a <strong style="color:oklch(0.93 0.005 258)">Transmitter</strong> to a <strong style="color:oklch(0.93 0.005 258)">Receiver</strong>: the Transmitter asserts <strong style="color:oklch(0.78 0.14 255)">TVALID</strong> with the data, the Receiver asserts <strong style="color:oklch(0.78 0.14 255)">TREADY</strong> when it can take it, and the transfer happens on the rising clock edge where both are high. It is the same VALID/READY idea as AXI, used once and in one direction.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Data moves in <strong style="color:oklch(0.93 0.005 258)">beats</strong> of <strong style="color:oklch(0.72 0.15 300)">TDATA</strong>, and a run of beats ended by <strong style="color:oklch(0.78 0.14 255)">TLAST</strong> is a <strong style="color:oklch(0.93 0.005 258)">packet</strong>. TKEEP and TSTRB say which byte lanes of a beat matter, TID names the stream a beat belongs to, TDEST says where it is going, and TUSER carries whatever sideband a design wants. Most signals other than TVALID are optional on a given interface, and the specification says what a missing one means: with no TKEEP, every byte counts.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Nothing in a stream is ever answered. A Receiver that is not ready can only <strong style="color:oklch(0.93 0.005 258)">hold TREADY low</strong>, so every buffer, switch and converter in a stream design is some way of deciding who raises or lowers READY and when. That is what the four levels below build up to: a bare link, byte lanes, buffers, then routing.</p>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:16px 0 0">Every block is clickable. Press <strong style="color:oklch(0.93 0.005 258)">1 CLK</strong> to advance the model one cycle, and use the buttons on the blocks to stall the Receiver, open a gap in the Transmitter, change the packet or re-aim a stream. <strong style="color:oklch(0.85 0.15 90)">Amber</strong> on a wire is TVALID high with TREADY low, a wait cycle. Grey wires are idle and never move.</p>
+
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:26px;max-width:1000px">
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.14 255);margin-bottom:9px">1 · OFFER</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The Transmitter raises TVALID when a beat is ready and never waits for TREADY first. The beat's data, byte qualifiers and TLAST ride on the same cycle.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.14 255);margin-bottom:9px">2 · ACCEPT</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">The Receiver raises TREADY when it can take a beat; it may do so before TVALID or only after seeing it. A beat transfers on the edge where both are high, and only then.</div>
+</div>
+<div style="padding:16px 18px 17px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-top:2px solid oklch(0.78 0.14 255);border-radius:12px">
+<div style="font:600 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.78 0.14 255);margin-bottom:9px">3 · HOLD</div>
+<div style="font-size:14px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">Once TVALID is high it stays high until the transfer happens. A slow Receiver delays a beat but cannot drop it, and there is no retry, no error code and no response.</div>
+</div>
+</div>
+
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.LevelLadder" levels="{{ levels }}" active="{{ level }}" on-pick="{{ onLevel }}" accent="oklch(0.78 0.14 255)" hint-size="100%,90px"></x-import>
+</div>
+<div style="margin-top:18px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.NoteCard" label="{{ levelLabel }}" accent="{{ levelAccent }}" hint-size="100%,90px">{{ levelNote }}</x-import>
+</div>
+<sc-if value="{{ isPlanned }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:14px;max-width:900px;padding:13.5px 22px;border:1px solid color-mix(in oklch, oklch(0.85 0.15 90) 34%, transparent);background:color-mix(in oklch, oklch(0.85 0.15 90) 8%, oklch(0.155 0.012 258));border-radius:11px;font:400 12px/1.7 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">{{ plannedNote }}</div>
+</sc-if>
+
+
+<div style="margin-top:34px;padding:22px 22px 20px;background:oklch(0.128 0.011 258);border:1px solid oklch(0.26 0.011 258);border-radius:14px">
+<div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258)">{{ topoLabel }}</div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">{{ phaseLine }}</div>
+</div>
+<div style="overflow-x:auto;overflow-y:hidden;margin:20px 0 0">
+<div style="position:relative;width:{{ cw }}px;height:{{ ch }}px">
+<svg width="{{ cw }}" height="{{ ch }}" style="position:absolute;left:0;top:0">
+<defs>
+<marker id="arw-t" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.78 0.14 255)"></path></marker>
+<marker id="arw-stall" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.85 0.15 90)"></path></marker>
+<marker id="arw-idle" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="oklch(0.34 0.01 258)"></path></marker>
+</defs>
+<sc-for list="{{ outEdges }}" as="e" hint-placeholder-count="6">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowF .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ backEdges }}" as="e" hint-placeholder-count="4">
+<path d="{{ e.d }}" fill="none" stroke="{{ e.stroke }}" stroke-width="{{ e.sw }}" stroke-dasharray="{{ e.dash }}" marker-end="{{ e.marker }}" style="animation:flowB .9s linear infinite"></path>
+</sc-for>
+<sc-for list="{{ pads }}" as="p" hint-placeholder-count="10">
+<rect x="{{ p.x }}" y="{{ p.y }}" width="5" height="6" rx="1" fill="{{ p.fill }}"></rect>
+</sc-for>
+</svg>
+<sc-for list="{{ edgeLabels }}" as="t" hint-placeholder-count="10">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.EdgeLabel" label="{{ t.label }}" x="{{ t.x }}" y="{{ t.y }}" color="{{ t.color }}" bg="oklch(0.128 0.011 258)" hint-size="0,0"></x-import>
+</sc-for>
+<sc-for list="{{ nodes }}" as="n" hint-placeholder-count="3">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.BlockNode" label="{{ n.label }}" range-color="{{ n.rangeColor }}" sub="{{ n.sub }}" range="{{ n.range }}" accent="{{ n.accent }}" selected="{{ n.selected }}" state="{{ n.state }}" state-color="{{ n.stateColor }}" controls="{{ n.controls }}" on-click="{{ n.onClick }}" width="{{ n.width }}" height="{{ n.height }}" x="{{ n.x }}" y="{{ n.y }}" hint-size="186px,120px"></x-import>
+</sc-for>
+<sc-for list="{{ slots }}" as="s" hint-placeholder-count="2">
+<div style="position:absolute;left:{{ s.x }}px;top:{{ s.y }}px;width:{{ s.w }}px;height:26px;border-radius:5px;background:{{ s.bg }};border:1px solid {{ s.border }};color:{{ s.color }};font:500 10.5px/24px 'JetBrains Mono',monospace;text-align:center">{{ s.label }}</div>
+</sc-for>
+</div>
+</div>
+<div style="margin-top:16px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);max-width:900px;text-wrap:pretty">{{ canvasNote }}</div>
+<sc-if value="{{ canvasNote2 }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top:10px;font:400 11.5px/1.7 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);max-width:900px;text-wrap:pretty">{{ canvasNote2 }}</div>
+</sc-if>
+<div style="margin-top:22px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.48 0.01 258);margin-bottom:14px">NAMES ON THIS CANVAS</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(288px,1fr));gap:11px 26px">
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">Transmitter</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">The end that drives the stream and decides when a beat is on offer. The specification before issue B called it the master.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">Receiver</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">The end that accepts the stream. Its only control is TREADY. The older word is slave.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">beat</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">One transfer: the cycle where TVALID and TREADY are both high. A beat carries one bus-width of TDATA, here four bytes.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">packet · TLAST</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A run of beats closed by one with TLAST high. The length is not sent in advance, so the Receiver finds out at the end.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300)">TKEEP · TSTRB</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">One bit per byte lane. TKEEP says the byte is part of the stream; TSTRB says it carries data. Together they classify every byte.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300)">data byte</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TKEEP 1, TSTRB 1. A byte of real payload.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300)">position byte</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TKEEP 1, TSTRB 0. Carries no data but holds its place, so the bytes after it keep their offsets.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300)">null byte</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TKEEP 0, TSTRB 0. Not part of the stream at all, and free to be removed. A short last beat is padded with them.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TID · TDEST</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TID names the stream a beat belongs to; TDEST names the Receiver it is bound for. Both are payload on every beat, not a response.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">register slice</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A one-beat pipeline register on the link. It costs a cycle of latency and cuts a long timing path in two.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">stream FIFO</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A queue that absorbs a stall. It keeps TREADY high while it has room and drops it when full.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">backpressure</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A Receiver holding TREADY low to slow the Transmitter. In a chain it moves upstream one block per cycle.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">stream switch</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Routes beats from several Transmitters to several Receivers by TDEST. Decode plus a mux, not a packet network.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">arbiter</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Chooses which input gets an output. Here the grant covers a whole packet and is held until TLAST has gone.</span></div>
+</div>
+</div>
+</div>
+
+
+<div style="margin-top:34px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.InspectorCard" name="{{ selName }}" sub="{{ selSub }}" accent="oklch(0.78 0.14 255)" prose="{{ selProse }}" rules="{{ selRules }}" ports="{{ selPorts }}" hint-size="100%,240px"></x-import>
+</div>
+
+<div style="display:flex;gap:20px;margin-top:34px;align-items:flex-start;flex-wrap:wrap">
+<div style="width:392px;flex:none;padding:22px;border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258)">
+<sc-if value="{{ hasFlight }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="margin-bottom:17px;padding:14px 15.5px 15px;background:oklch(0.155 0.012 258);border:1px solid oklch(0.26 0.011 258);border-left:2px solid oklch(0.85 0.15 90);border-radius:0 11px 11px 0">
+<div style="font:600 10.5px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.85 0.15 90);margin-bottom:9px">WHAT TID AND TDEST ARE FOR</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty">One interface can carry several streams. <strong style="color:oklch(0.93 0.005 258)">TID</strong> says which stream a beat belongs to, and <strong style="color:oklch(0.93 0.005 258)">TDEST</strong> says which Receiver it is bound for. Both are payload that rides with TDATA on every beat, so the switch can pick an output without looking at the data.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">Unlike AXI there is nothing to return: no response channel, so no ID comes back. TID is there for the Receiver, which uses it to tell the two streams apart.</div>
+<div style="font-size:13.5px;line-height:1.6;color:oklch(0.72 0.008 258);text-wrap:pretty;margin-top:9px">This switch grants a <strong style="color:oklch(0.93 0.005 258)">whole packet</strong> at a time. Once an input wins an output, the grant is held until TLAST has transferred, so two packets never mix on one output.</div>
+<div style="display:flex;gap:8px;margin-top:12px">
+<div style="flex:1;padding:7px 9px;border-radius:6px;background:color-mix(in oklch, oklch(0.84 0.15 122) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.84 0.15 122) 38%, transparent);font:600 10.5px/1.4 'JetBrains Mono',monospace;color:oklch(0.84 0.15 122)">TID 0 · TX0</div>
+<div style="flex:1;padding:7px 9px;border-radius:6px;background:color-mix(in oklch, oklch(0.80 0.16 357) 14%, transparent);border:1px solid color-mix(in oklch, oklch(0.80 0.16 357) 38%, transparent);font:600 10.5px/1.4 'JetBrains Mono',monospace;color:oklch(0.80 0.16 357)">TID 1 · TX1</div>
+</div>
+</div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">IN FLIGHT · TWO PACKETS</div>
+<sc-for list="{{ flightRows }}" as="f" hint-placeholder-count="2">
+<div style="padding:12px 13px;margin-bottom:7px;border-radius:6px;background:oklch(0.20 0.011 258);border:1px solid {{ f.border }}">
+<div style="display:flex;align-items:baseline;gap:11px;flex-wrap:wrap">
+<span style="font:700 12px/1 'JetBrains Mono',monospace;color:{{ f.idColor }}">{{ f.id }}</span>
+<span style="font:400 11px/1 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ f.addr }}</span>
+</div>
+<div style="font:400 10px/1.5 'JetBrains Mono',monospace;color:oklch(0.48 0.01 258);margin-top:5px">{{ f.len }}</div>
+<div style="font:500 11.5px/1.5 'JetBrains Mono',monospace;color:{{ f.color }};margin-top:7px">{{ f.state }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ showPkt }}" hint-placeholder-val="{{ true }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:8px">{{ pktTitle }}</div>
+<div style="font:400 10.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.56 0.01 258);margin-bottom:12px">Lanes 0 to 3, left to right. Byte 0 of a beat is TDATA[7:0].</div>
+<sc-for list="{{ pktRows }}" as="r" hint-placeholder-count="4">
+<div style="display:flex;align-items:center;gap:9px;padding:8px 10px;margin-bottom:5px;border-radius:6px;background:{{ r.bg }};border:1px solid {{ r.border }}">
+<div style="width:14px;flex:none;font:400 10px/1 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ r.n }}</div>
+<div style="display:flex;gap:3px;flex:none">
+<sc-for list="{{ r.lanes }}" as="ln" hint-placeholder-count="4">
+<div style="width:31px;text-align:center;padding:5px 0;border-radius:4px;background:{{ ln.bg }};border:1px solid {{ ln.border }};font:600 10px/1 'JetBrains Mono',monospace;color:{{ ln.color }}">{{ ln.txt }}</div>
+</sc-for>
+</div>
+<div style="flex:1;min-width:0">
+<div style="font:400 10px/1.4 'JetBrains Mono',monospace;color:oklch(0.62 0.01 258)">{{ r.sig }}</div>
+<div style="font:600 9.5px/1.4 'JetBrains Mono',monospace;letter-spacing:.1em;color:oklch(0.78 0.14 255)">{{ r.last }}</div>
+</div>
+<div style="width:56px;flex:none;text-align:right;font:500 10px/1 'JetBrains Mono',monospace;color:{{ r.stColor }}">{{ r.status }}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="margin-top:20px;padding-top:18px;border-top:1px solid oklch(0.26 0.011 258)">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin-bottom:10px">{{ decodeLabel }}</div>
+<div style="font:400 12px/1.75 'JetBrains Mono',monospace;color:oklch(0.72 0.15 300);text-wrap:pretty">{{ decodeText }}</div>
+</div>
+</div>
+
+<div style="flex:1;min-width:340px">
+<x-import component-from-global-scope="AMBADesignKit_f511ca.TraceLog" entries="{{ trace }}" label="TRACE" max="{{ 7 }}" hint-size="100%,220px"></x-import>
+</div>
+</div>
+
+<sc-if value="{{ showWave }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top:34px">
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.2em;color:oklch(0.48 0.01 258);margin-bottom:14px">WAVEFORM · {{ waveScope }} · {{ waveRev }}</div>
+<div style="border:1px solid oklch(0.26 0.011 258);border-radius:12px;background:oklch(0.155 0.012 258);padding:18px 0 14px;overflow-x:auto">
+<div style="display:flex;padding:0 18px 10px">
+<div style="width:152px;flex:none"></div>
+<sc-for list="{{ waveHdr }}" as="h" hint-placeholder-count="6">
+<div style="width:92px;flex:none;font:400 10px/1 'JetBrains Mono',monospace;color:{{ h.color }}">{{ h.label }}</div>
+</sc-for>
+</div>
+<sc-for list="{{ waveRows }}" as="row" hint-placeholder-count="12">
+<div style="display:flex;align-items:center;padding:0 18px;height:34px">
+<div style="width:152px;flex:none;font:400 11px/1 'JetBrains Mono',monospace;color:{{ row.color }};white-space:nowrap;overflow:hidden">{{ row.name }}</div>
+<div style="position:relative;height:26px;flex:none;width:{{ row.w }}px">
+<svg width="{{ row.w }}" height="26" style="position:absolute;left:0;top:0;display:block">
+<sc-for list="{{ row.paths }}" as="p" hint-placeholder-count="1">
+<path d="{{ p.d }}" fill="{{ p.fill }}" stroke="{{ p.stroke }}" stroke-width="1.5" stroke-dasharray="{{ p.dash }}" stroke-linejoin="round"></path>
+</sc-for>
+</svg>
+<sc-for list="{{ row.texts }}" as="tx" hint-placeholder-count="1">
+<div style="position:absolute;top:7px;text-align:center;font:400 9px/1 'JetBrains Mono',monospace;left:{{ tx.l }}px;width:{{ tx.w }}px;color:{{ tx.fill }}">{{ tx.v }}</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isReference }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.72 0.15 300)">REFERENCE</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">Signals, byte types and stream parts</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">Every signal here is driven somewhere in the model, from the handshake at L1 to TID and TDEST at L4. TUSER is listed because it is part of the interface; it is built at L5.</p>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">AXI4-STREAM SIGNALS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refSignals }}" name-width="{{ 190 }}" hint-size="100%,420px"></x-import>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.16em;color:oklch(0.48 0.01 258);margin:34px 0 14px">STREAM BUILDING BLOCKS</div>
+<x-import component-from-global-scope="AMBADesignKit_f511ca.ReferenceTable" rows="{{ refBlocks }}" name-width="{{ 190 }}" hint-size="100%,320px"></x-import>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRoadmap }}" hint-placeholder-val="{{ false }}">
+<div>
+<div style="font:400 11px/1 'JetBrains Mono',monospace;letter-spacing:.22em;color:oklch(0.85 0.15 90)">ROADMAP</div>
+<div style="font-size:40px;font-weight:700;letter-spacing:-.022em;margin:16px 0 20px;text-wrap:pretty">Five levels, each adding one idea</div>
+<p style="font-size:17px;line-height:1.65;color:oklch(0.72 0.008 258);max-width:76ch;text-wrap:pretty;margin:0">L1 through L4 are built and run. L5 is planned: each level keeps the previous picture and adds exactly one concept, so nothing on screen is ever unexplained.</p>
+<div style="display:flex;flex-direction:column;gap:18px;margin-top:34px;max-width:900px">
+<sc-for list="{{ roadmap }}" as="r" hint-placeholder-count="5">
+<div style="background:oklch(0.175 0.013 258);border:1px solid oklch(0.28 0.012 258);border-top:2px solid oklch(0.78 0.14 255);border-radius:12px;padding:20px 22px">
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+<span style="font:700 16px/1 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">{{ r.id }}</span>
+<span style="font-size:19px;font-weight:600;letter-spacing:-.01em;color:oklch(0.93 0.005 258)">{{ r.title }}</span>
+<span style="font:500 9.5px/1 'JetBrains Mono',monospace;letter-spacing:.14em;padding:5px 8px;border-radius:20px;border:1px solid oklch(0.3 0.012 258);color:{{ r.statusColor }}">{{ r.status }}</span>
+</div>
+<p style="font-size:14.5px;line-height:1.6;color:oklch(0.72 0.008 258);margin:12px 0 16px;text-wrap:pretty">{{ r.what }}</p>
+<div style="display:flex;flex-direction:column;gap:7px">
+<sc-for list="{{ r.bullets }}" as="b" hint-placeholder-count="3">
+<div style="display:flex;gap:10px;align-items:baseline">
+<span style="font:400 10px/1.6 'JetBrains Mono',monospace;letter-spacing:.1em;color:oklch(0.48 0.01 258);width:78px;flex:none">{{ b.k }}</span>
+<span style="font:400 12px/1.65 'JetBrains Mono',monospace;color:oklch(0.68 0.008 258);text-wrap:pretty">{{ b.v }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</x-import>
+
+<template id="__bundler_thumbnail">
+<svg viewbox="0 0 240 240" xmlns="http://www.w3.org/2000/svg">
+<rect width="240" height="240" fill="oklch(0.145 0.012 258)" />
+<rect x="34" y="96" width="52" height="48" rx="7" fill="none" stroke="oklch(0.78 0.14 255)" stroke-width="3" />
+<rect x="154" y="96" width="52" height="48" rx="7" fill="none" stroke="oklch(0.78 0.14 255)" stroke-width="3" />
+<path d="M86,110 H154" stroke="oklch(0.78 0.14 255)" stroke-width="3" stroke-dasharray="8 6" />
+<path d="M154,130 H86" stroke="oklch(0.34 0.01 258)" stroke-width="3" />
+<text x="120" y="62" text-anchor="middle" fill="oklch(0.93 0.005 258)" font-family="ui-monospace,monospace" font-size="30" font-weight="700">AXI-S</text>
+<text x="120" y="196" text-anchor="middle" fill="oklch(0.56 0.01 258)" font-family="ui-monospace,monospace" font-size="17" letter-spacing="2">NETWORK</text>
+</svg>
+</template></x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000},&quot;showWaveform&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Explorer&quot;}}">
+/* AXI-Stream Network Explorer.
+   Interface accent and the single T channel share hue 255 — the same pattern as AXI (235 = AR) and
+   ACE (195 = AC). 255 was checked clear of both assignment lists: interfaces (AXI 235, ACE 195,
+   LPI 155, APB 70, Issue L 165, P-Channel 300) and channels (AW 35, W 90, B 155, AR 235, R 305,
+   AC 195, CR 330, CD 275), plus the ID tints 122 and 357 and the error red 25. It is 20 degrees
+   from the nearest (AXI 235, CD 275). The assignment is permanent: re-check both lists before
+   repicking. */
+const ACC = 'oklch(0.78 0.14 255)';
+const C_T = ACC;
+const AMBER = 'oklch(0.85 0.15 90)';
+const OK = 'oklch(0.80 0.15 155)';
+const GREY = 'oklch(0.34 0.01 258)';
+const DIM = 'oklch(0.5 0.01 258)';
+const IDLE = 'oklch(0.58 0.008 258)';
+const LBL = 'oklch(0.62 0.008 258)';
+const VIOLET = 'oklch(0.72 0.15 300)';
+/* ID tints (hues 122 and 357): badges, ledger rows and block state only. Wire colour always
+   means channel, never the stream a beat belongs to. */
+const ID0 = 'oklch(0.84 0.15 122)';
+const ID1 = 'oklch(0.80 0.16 357)';
+const idC = (id) => (id === 0 ? ID0 : ID1);
+
+/* Canvas geometry. Blocks sit on one centre line; each link is a forward wire (TVALID, TDATA and
+   the other payload signals as one bundle) 9px above the line and TREADY 9px below it. */
+const G1 = {
+  w: 760, h: 200, cy: 100,
+  tx: { x: 0, y: 10, w: 200, h: 180 },
+  rx: { x: 560, y: 10, w: 200, h: 180 },
+};
+const G3 = {
+  w: 1140, h: 232, cy: 95,
+  tx: { x: 0, y: 20, w: 160, h: 150 },
+  slice: { x: 320, y: 20, w: 150, h: 150 },
+  fifo: { x: 630, y: 20, w: 190, h: 150 },
+  rx: { x: 980, y: 20, w: 160, h: 150 },
+};
+const G4 = {
+  w: 1000, h: 490, cy: [110, 380],
+  tx: [{ x: 0, y: 30, w: 200, h: 160 }, { x: 0, y: 300, w: 200, h: 160 }],
+  sw: { x: 400, y: 30, w: 200, h: 430 },
+  rx: [{ x: 800, y: 30, w: 200, h: 160 }, { x: 800, y: 300, w: 200, h: 160 }],
+};
+
+const LEVELS = [
+  { id: 'L1', name: 'One link, one handshake' },
+  { id: 'L2', name: 'Byte lanes: TKEEP and TSTRB' },
+  { id: 'L3', name: 'Buffers and backpressure' },
+  { id: 'L4', name: 'Routing by TDEST' },
+  { id: 'L5', name: 'Width, clocks and sideband' },
+];
+
+const TITLES = {
+  L1: 'One Transmitter, one Receiver, one handshake',
+  L2: 'Byte lanes: TKEEP, TSTRB and the last beat',
+  L3: 'Buffers and backpressure: TREADY ripples upstream',
+  L4: 'Routing by TDEST, arbitration by packet',
+  L5: 'Width converters, clock crossings and TUSER',
+};
+
+const NOTES = {
+  L1: 'One AXI4-Stream link and its only rule: a beat transfers on the rising clock edge where TVALID and TREADY are both high. Press STALL 2 CLK to make the Receiver hold TREADY low while a beat is waiting, or GAP to make the Transmitter pause between beats. TLAST closes the four-beat packet.',
+  L2: 'Beats have a fixed width but packets rarely do. TKEEP marks which byte lanes of a beat belong to the stream and TSTRB which of those carry data, so a 13-byte packet on a 4-byte bus ends in a beat with one live lane. Turn on POSITION BYTE to see the third kind of byte, one that keeps its place without carrying data.',
+  L3: 'Put a register slice and a four-deep FIFO between the two ends and stall the Receiver. TREADY drops at the FIFO first, then at the slice, then at the Transmitter: backpressure moves upstream one block per cycle, and nothing is lost or reordered on the way. Release the stall and the buffers drain in order.',
+  L4: 'Two Transmitters share a switch with two Receivers. TDEST picks the output; if both aim at the same one, its arbiter grants a whole packet and the other Transmitter holds TVALID high until TLAST releases the grant. TID tags every beat with the stream it came from.',
+  L5: 'Planned. Width converters that repack TKEEP when a 32-bit stream meets a 128-bit one, asynchronous FIFOs between clock domains, and the TUSER sideband that rides alongside the data.',
+};
+
+const ROADMAP = [
+  {
+    id: 'L1', title: 'One link, one handshake', status: 'BUILT', statusColor: OK,
+    what: 'The smallest AXI-Stream there is: a Transmitter, a Receiver and one four-beat packet. Nothing is addressed and nothing is answered, so the whole protocol is the VALID/READY handshake and the TLAST that ends the packet.',
+    bullets: [
+      { k: 'BLOCKS', v: 'Transmitter · Receiver' },
+      { k: 'SIGNALS', v: 'TVALID, TREADY, TDATA, TLAST' },
+      { k: 'CONTROLS', v: 'STALL 2 CLK on the Receiver; GAP AFTER BEAT 2 on the Transmitter' },
+      { k: 'TEACHES', v: 'A transfer needs both VALID and READY; TVALID may not be withdrawn; READY low is the only backpressure; there is no response' },
+    ],
+  },
+  {
+    id: 'L2', title: 'Byte lanes: TKEEP and TSTRB', status: 'BUILT', statusColor: OK,
+    what: 'Packets are counted in bytes, beats in lanes. TKEEP and TSTRB classify every byte lane of every beat as a data byte, a position byte or a null byte, which is how a packet of any length rides a fixed-width bus.',
+    bullets: [
+      { k: 'ADDS', v: 'Per-lane byte classification · a packet-length selector · the packet panel' },
+      { k: 'SIGNALS', v: 'TKEEP[3:0], TSTRB[3:0]' },
+      { k: 'CONTROLS', v: 'Packet length 16, 13, 10 or 7 bytes; POSITION BYTE on or off' },
+      { k: 'TEACHES', v: 'TKEEP says a byte exists, TSTRB says it carries data; a short last beat is null bytes, not a short beat; position bytes keep their place' },
+    ],
+  },
+  {
+    id: 'L3', title: 'Buffers and backpressure', status: 'BUILT', statusColor: OK,
+    what: 'Add a register slice and a FIFO between the ends and stall the Receiver. This is where READY stops being a property of one link and becomes a chain: each block raises or lowers TREADY from its own fill level.',
+    bullets: [
+      { k: 'ADDS', v: 'Register slice (one beat, ready bypass) · stream FIFO (four beats, registered full flag)' },
+      { k: 'SIGNALS', v: 'TREADY on three links, FIFO level' },
+      { k: 'CONTROLS', v: 'STALL 6 CLK on the Receiver' },
+      { k: 'TEACHES', v: 'Backpressure travels upstream one block per cycle; buffers absorb a stall without losing or reordering beats; a slice buys timing at the cost of a cycle of latency' },
+    ],
+  },
+  {
+    id: 'L4', title: 'Routing by TDEST', status: 'BUILT', statusColor: OK,
+    what: 'Two Transmitters and two Receivers meet in a switch. TDEST chooses the output, TID names the stream, and an arbiter on each output hands the port to one packet at a time.',
+    bullets: [
+      { k: 'ADDS', v: 'Second Transmitter and Receiver · stream switch with an arbiter per output' },
+      { k: 'SIGNALS', v: 'TID, TDEST, grant' },
+      { k: 'CONTROLS', v: 'TDEST per Transmitter; tie-break priority on the switch; STALL 2 CLK per Receiver' },
+      { k: 'TEACHES', v: 'Routing is a decode of TDEST, not an address map; the loser of an arbitration waits with TVALID high; a grant lasts until TLAST' },
+    ],
+  },
+  {
+    id: 'L5', title: 'Width, clocks and sideband', status: 'PLANNED', statusColor: AMBER,
+    what: 'What a real SoC puts between a Transmitter and a Receiver that do not match: a width converter, a clock-domain crossing and a sideband. None of it changes the handshake, all of it changes what you see on the waveform.',
+    bullets: [
+      { k: 'ADDS', v: 'Upsizer and downsizer · asynchronous FIFO · TUSER' },
+      { k: 'SIGNALS', v: 'TKEEP repacking, second ACLK domain, TUSER' },
+      { k: 'CONTROLS', v: 'Set the two bus widths; set the clock ratio; add a TUSER field' },
+      { k: 'TEACHES', v: 'A downsizer turns one wide beat into several narrow ones inside one packet; a crossing adds latency but keeps order; TUSER is carried, not interpreted' },
+    ],
+  },
+];
+
+const PORTS = {
+  tx: [
+    { name: 'TVALID', note: 'out · a beat is on offer', color: C_T },
+    { name: 'TDATA[31:0]', note: 'out · payload, byte 0 in [7:0]', color: C_T },
+    { name: 'TLAST', note: 'out · final beat of the packet', color: C_T },
+    { name: 'TKEEP / TSTRB[3:0]', note: 'out · byte qualifiers, from L2' },
+    { name: 'TREADY', note: 'in · from the Receiver', color: C_T },
+    { name: 'ACLK / ARESETn', note: 'in · one clock domain' },
+  ],
+  rx: [
+    { name: 'TREADY', note: 'out · low is the only backpressure', color: C_T },
+    { name: 'TVALID', note: 'in · a beat is on offer', color: C_T },
+    { name: 'TDATA[31:0]', note: 'in · sampled when TVALID and TREADY are both high' },
+    { name: 'TLAST', note: 'in · closes the packet' },
+    { name: 'TKEEP / TSTRB[3:0]', note: 'in · byte qualifiers, from L2' },
+    { name: 'ACLK / ARESETn', note: 'in · one clock domain' },
+  ],
+  slice: [
+    { name: 'TVALID / TDATA / TLAST', note: 'in → registered → out', color: C_T },
+    { name: 'TREADY (to the Transmitter)', note: 'out · high if empty, or if the block behind is accepting', color: C_T },
+    { name: 'TREADY (from the FIFO)', note: 'in · passes straight through', color: C_T },
+    { name: 'storage', note: 'internal · one beat' },
+  ],
+  fifo: [
+    { name: 'TVALID / TDATA / TLAST', note: 'in · from the slice', color: C_T },
+    { name: 'TREADY (to the slice)', note: 'out · high while the FIFO has room', color: C_T },
+    { name: 'TVALID (to the Receiver)', note: 'out · high while the FIFO holds a beat', color: C_T },
+    { name: 'level', note: 'internal · 0 to 4 beats' },
+  ],
+  sw: [
+    { name: 'TDEST', note: 'in · read to choose the output port', color: AMBER },
+    { name: 'TID', note: 'in · carried through unchanged', color: AMBER },
+    { name: 'grant[0], grant[1]', note: 'internal · one input per output, held to TLAST' },
+    { name: 'TVALID / TREADY', note: 'per port · muxed, no buffering', color: C_T },
+  ],
+  tx0: null, tx1: null, rx0: null, rx1: null,
+};
+PORTS.tx0 = PORTS.tx1 = PORTS.tx.concat([{ name: 'TID / TDEST', note: 'out · stream name and destination', color: AMBER }]);
+PORTS.rx0 = PORTS.rx1 = PORTS.rx.concat([{ name: 'TID / TDEST', note: 'in · which stream, and for whom', color: AMBER }]);
+
+const INFO = {
+  tx: {
+    name: 'Transmitter', sub: 'Packet source · AXI4-Stream',
+    prose: 'The end that drives the stream. It decides when a beat is on offer (TVALID) and what is in it (TDATA, TLAST and, from L2, TKEEP and TSTRB). Older documents call it the master; AMBA AXI-Stream issue B uses Transmitter.',
+    rules: [
+      'TVALID may not wait for TREADY. A Transmitter that held TVALID low until TREADY rose could deadlock against a Receiver that waits to be offered a beat.',
+      'Once TVALID is high it stays high until the transfer happens, so the beat on the wires is the beat that transfers.',
+      'TVALID may drop only after a transfer. The cycle after an accepted beat may be a gap.',
+      'TLAST is high on the final beat of a packet and on no other.',
+    ],
+  },
+  rx: {
+    name: 'Receiver', sub: 'Packet sink · AXI4-Stream',
+    prose: 'The end that accepts the stream. Its one control is TREADY. Older documents call it the slave; AMBA AXI-Stream issue B uses Receiver. It has no way to answer a beat, only to take it or to make the Transmitter wait.',
+    rules: [
+      'TREADY low is the only backpressure. There is no retry, no error and no response channel in AXI-Stream.',
+      'TREADY may be high before TVALID, or the Receiver may wait to see TVALID first.',
+      'A beat transfers on the rising ACLK edge where TVALID and TREADY are both high, and only then.',
+      'The Receiver learns a packet’s length only when TLAST arrives; it is never told in advance.',
+    ],
+  },
+  slice: {
+    name: 'register slice', sub: 'Pipeline stage · one beat deep',
+    prose: 'One register on the link. It cuts a long combinational path in two and costs one cycle of latency on TVALID and TDATA. Here TREADY passes through it, so the slice keeps full throughput: it is ready whenever it is empty or the block behind it is taking its beat this cycle.',
+    rules: [
+      'The slice registers TVALID and TDATA, so every beat arrives one cycle later than it would without it.',
+      'TREADY is combinational through this slice. That keeps one beat per cycle with a single storage entry.',
+      'A slice that also registers TREADY needs two entries (a skid buffer) to keep full throughput.',
+      'It never reorders, drops or duplicates a beat.',
+    ],
+  },
+  fifo: {
+    name: 'stream FIFO', sub: 'Four beats deep · registered full flag',
+    prose: 'A queue that absorbs a stall. It drives TREADY from its own fill level, high while there is room, so the Transmitter sees backpressure only once the FIFO is full. A beat entering the FIFO can leave the cycle after.',
+    rules: [
+      'TREADY toward the Transmitter is high while the FIFO has room, whatever the Receiver is doing.',
+      'When the FIFO is full its TREADY drops, and the stall continues upstream through the slice to the Transmitter.',
+      'Beats leave in the order they arrived and TLAST stays attached to its own beat.',
+      'The full flag is registered, so TREADY comes back one cycle after the first beat leaves, not in the same cycle.',
+    ],
+  },
+  sw: {
+    name: 'stream switch', sub: 'TDEST decode and an arbiter per output · mux, no buffers',
+    prose: 'Two input ports, two output ports. For each offered beat it reads TDEST to find the output, and the arbiter on that output grants one input at a time. The data path is a mux, not a store, so a transfer crosses it in the same cycle at both ends.',
+    rules: [
+      'A grant covers a whole packet. It is held from the first beat until TLAST has transferred, so beats of different packets never mix on one output.',
+      'An input that loses arbitration keeps TVALID high and sees TREADY low. It waits; it is not refused and nothing is dropped.',
+      'Inputs bound for different outputs never interact: two arbiters, one requester each.',
+      'The switch reads TDEST and TID but does not rewrite them.',
+    ],
+  },
+};
+INFO.tx0 = Object.assign({}, INFO.tx, { name: 'Transmitter 0', sub: 'Stream TID = 0 · AXI4-Stream', prose: 'The first of two Transmitters. Every beat it sends carries TID = 0, and TDEST says which Receiver the packet is for. It knows nothing about the other Transmitter: contention only shows up as TREADY staying low.' });
+INFO.tx1 = Object.assign({}, INFO.tx, { name: 'Transmitter 1', sub: 'Stream TID = 1 · AXI4-Stream', prose: 'The second Transmitter, TID = 1. Its packet and the other one can be bound for the same Receiver, and then its arbiter decides which goes first. The loser sees nothing but TREADY low.' });
+INFO.rx0 = Object.assign({}, INFO.rx, { name: 'Receiver 0', sub: 'TDEST = 0 · AXI4-Stream', prose: 'The Receiver behind output 0. Beats arrive carrying TID, so it can tell the two streams apart, and the switch guarantees each packet arrives whole. It can hold TREADY low and the switch will hold the packet.' });
+INFO.rx1 = Object.assign({}, INFO.rx, { name: 'Receiver 1', sub: 'TDEST = 1 · AXI4-Stream', prose: 'The Receiver behind output 1. It sees only the packets whose TDEST is 1, one at a time. Stalling it blocks the output port and whichever Transmitter holds the grant, and nothing else.' });
+
+const REF_SIGNALS = [
+  { name: 'TVALID', meta: 'handshake', color: C_T, note: 'The Transmitter asserts TVALID while it has a beat on offer. It may not wait for TREADY first, and once asserted it stays asserted until the transfer happens. That one rule is what makes the handshake safe.' },
+  { name: 'TREADY', meta: 'handshake', color: C_T, note: 'The Receiver asserts TREADY when it can take a beat. A transfer happens on the rising ACLK edge where TVALID and TREADY are both high. TREADY low is the only backpressure: there is no retry, no error and no response.' },
+  { name: 'TDATA[31:0]', meta: 'payload', color: VIOLET, note: 'The payload, a whole number of bytes per beat. Byte 0 of a beat sits in TDATA[7:0], byte 1 in [15:8], and so on, so a packet reads in byte order from lane 0 upward. The model uses a 32-bit bus.' },
+  { name: 'TKEEP[3:0]', meta: 'payload', color: VIOLET, note: 'One bit per byte lane. HIGH means the byte is part of the stream; LOW means a null byte that carries nothing and may be removed. An interface without TKEEP behaves as if every byte were kept.' },
+  { name: 'TSTRB[3:0]', meta: 'payload', color: VIOLET, note: 'One bit per byte lane, qualifying a kept byte. HIGH is a data byte. LOW with TKEEP HIGH is a position byte, which holds its place but carries no data. TKEEP LOW with TSTRB HIGH is reserved.' },
+  { name: 'TLAST', meta: 'packet', color: C_T, note: 'High on the last beat of a packet. It marks a boundary only: the length is not sent ahead, so the Receiver learns it when TLAST arrives.' },
+  { name: 'TID', meta: 'routing', color: AMBER, note: 'Names the stream a beat belongs to, so several streams can share one interface. It is payload on every beat, not a tag returned in a response, because AXI-Stream has no response.' },
+  { name: 'TDEST', meta: 'routing', color: AMBER, note: 'Says where a beat is going. A switch decodes it to pick an output. What each value means is set by the system; the protocol only provides the signal.' },
+  { name: 'TUSER', meta: 'sideband', color: AMBER, note: 'Optional user-defined sideband carried with the data. The protocol gives it no meaning and an interconnect only carries it. Planned for L5.' },
+  { name: 'ACLK / ARESETn', meta: 'global', note: 'One rising-edge clock per domain and an active-LOW reset. Every AXI-Stream signal is sampled on the rising edge of ACLK.' },
+];
+
+const REF_BLOCKS = [
+  { name: 'Transmitter', meta: 'endpoint', note: 'Drives TVALID and the payload signals. Older documents say master. Drawn at every level.' },
+  { name: 'Receiver', meta: 'endpoint', note: 'Drives TREADY. Older documents say slave. Drawn at every level.' },
+  { name: 'register slice', meta: 'infrastructure', note: 'A one-beat pipeline stage on the link. It adds a cycle of latency to buy timing closure and, with a ready bypass, keeps one beat per cycle. Drawn at L3.' },
+  { name: 'stream FIFO', meta: 'infrastructure', note: 'A queue that absorbs a Receiver stall. It holds TREADY high while it has room, so backpressure reaches the Transmitter only once it is full. Drawn at L3.' },
+  { name: 'stream switch', meta: 'infrastructure', note: 'Routes beats from several Transmitters to several Receivers by TDEST. Still a mux: decode plus arbitration, not a packet network. Drawn at L4.' },
+  { name: 'arbiter', meta: 'infrastructure', note: 'The selection stage in front of each switch output. Two inputs asking for one output in the same cycle get one grant, and the grant lasts until TLAST. Drawn at L4.' },
+  { name: 'width converter', meta: 'planned', note: 'An upsizer packs narrow beats into wide ones and a downsizer splits wide beats into narrow ones, rewriting TKEEP and TSTRB as it goes. Built at L5.' },
+  { name: 'clock crossing', meta: 'planned', note: 'An asynchronous FIFO between two ACLK domains. It changes latency, never order. Built at L5.' },
+];
+
+/* ---- Data model ---- */
+const h2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+const hx = (n) => n.toString(16).toUpperCase();
+const LENS = [16, 13, 10, 7];
+
+const wordOf = (lanes) => '0x' + [3, 2, 1, 0].map((j) => (lanes[j].t === 'data' ? h2(lanes[j].v) : 'XX')).reduce((a, b, i) => a + (i === 2 ? '_' : '') + b, '');
+
+/* A packet of nBytes on a 4-byte bus. Byte i is the value base + i; byte posIdx, if any, is a
+   position byte. Lanes past the end of the packet are null bytes. */
+function mkPacket(base, nBytes, posIdx, id, dest) {
+  const nb = Math.ceil(nBytes / 4), beats = [];
+  for (let k = 0; k < nb; k++) {
+    const lanes = [];
+    let keep = 0, strb = 0;
+    for (let j = 0; j < 4; j++) {
+      const bi = k * 4 + j;
+      let t = 'null', v = null;
+      if (bi < nBytes) { if (bi === posIdx) t = 'pos'; else { t = 'data'; v = (base + bi) & 255; } }
+      if (t !== 'null') keep |= 1 << j;
+      if (t === 'data') strb |= 1 << j;
+      lanes.push({ t, v });
+    }
+    beats.push({ k, lanes, keep, strb, last: k === nb - 1, id, dest, word: wordOf(lanes) });
+  }
+  return beats;
+}
+
+/* A chain of links: Transmitter, then buffers, then Receiver. mids are 'slice' (one entry, READY
+   passes through) or 'fifo' (READY from its own fill level, registered). Link k joins element k
+   to element k+1. Returns one record per cycle, taken at the start of the cycle. */
+function simChain(beats, mids, o) {
+  const n = beats.length, E = mids.length;
+  const q = mids.map(() => []);
+  let next = 0, gap = 0, got = 0;
+  const rec = [];
+  for (let c = 0; c < 80; c++) {
+    const sinkReady = !(o.stallLen > 0 && c >= o.stallAt && c < o.stallAt + o.stallLen);
+    const rdy = new Array(E + 1);
+    rdy[E] = sinkReady;
+    for (let k = E - 1; k >= 0; k--) {
+      rdy[k] = mids[k].kind === 'slice' ? (q[k].length < mids[k].depth || rdy[k + 1]) : q[k].length < mids[k].depth;
+    }
+    const links = [];
+    for (let k = 0; k <= E; k++) {
+      let v, beat;
+      if (k === 0) { v = next < n && gap === 0; beat = next < n ? beats[next] : null; }
+      else { v = q[k - 1].length > 0; beat = q[k - 1][0] || null; }
+      links.push({ v, r: rdy[k], beat, x: v && rdy[k] });
+    }
+    const loc = beats.map((b, k) => {
+      if (k < got) return E + 1;
+      if (k >= next) return 0;
+      for (let m = 0; m < E; m++) if (q[m].some((x) => x.k === k)) return m + 1;
+      return 0;
+    });
+    rec.push({ links, occ: q.map((a) => a.map((b) => b.k)), got, next, loc });
+    for (let k = 1; k <= E; k++) if (links[k].x) q[k - 1].shift();
+    for (let k = 0; k < E; k++) if (links[k].x) q[k].push(links[k].beat);
+    if (links[0].x) { next++; if (o.bubbleAfter === next - 1) gap = 1; } else if (gap > 0) gap--;
+    if (links[E].x) got++;
+    if (got === n) break;
+  }
+  return { rec, E, mids, beats };
+}
+
+/* Two Transmitters, a switch with an arbiter on each output, two Receivers. The switch is a mux:
+   an input and its output transfer in the same cycle. A grant is held until TLAST has gone. */
+function simSwitch(pk, o) {
+  const idx = [0, 0], lock = [null, null], rec = [];
+  for (let c = 0; c < 80; c++) {
+    const sr = [0, 1].map((d) => !(o.stall[d] && c >= o.stallAt && c < o.stallAt + o.stallLen));
+    const head = [0, 1].map((i) => (idx[i] < pk[i].length ? pk[i][idx[i]] : null));
+    const grant = [null, null];
+    for (let d = 0; d < 2; d++) {
+      if (lock[d] !== null) grant[d] = lock[d];
+      else {
+        const req = [0, 1].filter((i) => head[i] && head[i].dest === d);
+        grant[d] = req.length === 0 ? null : req.length === 1 ? req[0] : o.prio;
+      }
+    }
+    const inL = [0, 1].map((i) => {
+      const v = !!head[i], d = v ? head[i].dest : -1;
+      const r = v && grant[d] === i && sr[d];
+      return { v, r, beat: head[i], x: v && r, d };
+    });
+    const outL = [0, 1].map((d) => {
+      const gi = grant[d], v = gi !== null && !!head[gi];
+      return { v, r: sr[d], beat: v ? head[gi] : null, x: v && sr[d], from: gi };
+    });
+    rec.push({ inL, outL, grant: grant.slice(), idx: idx.slice() });
+    [0, 1].forEach((i) => {
+      if (inL[i].x) { lock[head[i].dest] = head[i].last ? null : i; idx[i]++; }
+    });
+    if (idx[0] >= pk[0].length && idx[1] >= pk[1].length) break;
+  }
+  return { rec, p: pk };
+}
+
+const laneText = (b) => {
+  const d = b.lanes.filter((x) => x.t === 'data').length, p = b.lanes.filter((x) => x.t === 'pos').length, z = b.lanes.filter((x) => x.t === 'null').length;
+  const parts = [];
+  if (d) parts.push(d + ' data byte' + (d === 1 ? '' : 's'));
+  if (p) parts.push(p + ' position byte' + (p === 1 ? '' : 's'));
+  if (z) parts.push(z + ' null byte' + (z === 1 ? '' : 's'));
+  return 'TKEEP = ' + hx(b.keep) + ', TSTRB = ' + hx(b.strb) + ': ' + parts.join(', ') + '.';
+};
+
+/* One link: forward wire (TVALID and the payload bundle), TREADY back. 'on' is a transfer,
+   'stall' is TVALID high with TREADY low, anything else is grey. TREADY lights only on a
+   transfer; a Receiver that is ready with nothing offered is not traffic. */
+const drawLink = (g, x0, x1, cy, l, o) => {
+  o = o || {};
+  const st = !l.v ? null : l.x ? 'on' : 'stall';
+  const oy = cy - 9, by = cy + 9;
+  const fc = st === 'on' ? C_T : st === 'stall' ? AMBER : GREY;
+  const bOn = st === 'on';
+  g.out.push({ d: 'M' + x0 + ',' + oy + ' H' + x1, sw: st ? 2.2 : 1.6, stroke: fc, dash: st ? '7 7' : 'none', marker: 'url(#arw-' + (st === 'on' ? 't' : st === 'stall' ? 'stall' : 'idle') + ')' });
+  g.back.push({ d: 'M' + x1 + ',' + by + ' H' + x0, sw: bOn ? 2.2 : 1.6, stroke: bOn ? C_T : GREY, dash: bOn ? '7 7' : 'none', marker: 'url(#arw-' + (bOn ? 't' : 'idle') + ')' });
+  [[x0, oy, fc], [x1, oy, fc], [x1, by, bOn ? C_T : GREY], [x0, by, bOn ? C_T : GREY]].forEach((p) => g.pads.push({ x: p[0] - 2.5, y: p[1] - 3, fill: p[2] }));
+  const w = l.beat ? l.beat.word : '';
+  const fl = st === 'on' ? w + (l.beat.last ? ' · LAST' : '') : st === 'stall' ? 'HELD ' + w : 'TVALID = 0';
+  g.labels.push({ x: x0 + 10, y: oy - 17, label: fl, color: st ? fc : LBL });
+  g.labels.push({ x: x0 + 10, y: by + 5, label: 'TREADY = ' + (l.r ? 1 : 0), color: bOn ? C_T : st === 'stall' ? AMBER : LBL });
+  if (o.extra && l.beat && st) g.labels.push({ x: x0 + 10, y: oy - 33, label: o.extra(l.beat), color: idC(l.beat.id) });
+};
+
+class Component extends DCLogic {
+  state = {
+    level: 'L1',
+    view: 'network',
+    sel: 'tx',
+    stall: false,
+    bubble: false,
+    lenIdx: 0,
+    pos: false,
+    d0: 0,
+    d1: 0,
+    prio: 0,
+    sr0: false,
+    sr1: false,
+    t: 0,
+    running: false,
+    trace: [],
+  };
+
+  componentWillUnmount() { if (this.timer) clearInterval(this.timer); }
+
+  /* The simulation for the level on screen. L5 is planned and runs L1. */
+  sim() {
+    const st = this.state, lv = st.level;
+    if (lv === 'L4') {
+      return simSwitch([mkPacket(0xA0, 12, -1, 0, st.d0), mkPacket(0xC0, 12, -1, 1, st.d1)], { prio: st.prio, stall: [st.sr0, st.sr1], stallAt: 1, stallLen: 2 });
+    }
+    if (lv === 'L3') {
+      return simChain(mkPacket(0xA0, 24, -1, 0, 0), [{ kind: 'slice', depth: 1 }, { kind: 'fifo', depth: 4 }], { stallAt: 1, stallLen: st.stall ? 6 : 0, bubbleAfter: -1 });
+    }
+    if (lv === 'L2') {
+      const nb = Math.ceil(LENS[st.lenIdx] / 4);
+      return simChain(mkPacket(0xA0, LENS[st.lenIdx], st.pos ? 5 : -1, 0, 0), [], { stallAt: Math.min(2, nb - 1), stallLen: st.stall ? 2 : 0, bubbleAfter: -1 });
+    }
+    return simChain(mkPacket(0xA0, 16, -1, 0, 0), [], { stallAt: 2 + (st.bubble ? 1 : 0), stallLen: st.stall ? 2 : 0, bubbleAfter: st.bubble ? 1 : -1 });
+  }
+
+  period() { return this.sim().rec.length + 2; }
+
+  tick = () => {
+    const next = (this.state.t + 1) % this.period();
+    this.setState((s) => ({ t: next, trace: s.trace.concat([this.traceFor(next)]).slice(-14) }));
+  };
+
+  run = () => {
+    if (this.state.running) { clearInterval(this.timer); this.timer = null; this.setState({ running: false }); return; }
+    this.timer = setInterval(this.tick, 720);
+    this.setState({ running: true });
+  };
+
+  reset = () => {
+    if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    this.setState({ t: 0, running: false, trace: [] });
+  };
+
+  patch = (o) => { this.reset(); this.setState(o); };
+
+  /* ---- Traces ---- */
+  traceFor(t) {
+    const lv = this.state.level;
+    if (lv === 'L4') return this.traceL4(t);
+    if (lv === 'L3') return this.traceL3(t);
+    return this.traceL12(t);
+  }
+
+  traceL12(t) {
+    const S = this.sim(), st = this.state, l2 = st.level === 'L2';
+    const n = S.beats.length, rec = S.rec;
+    if (t === 0) {
+      return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Idle. TVALID is low, so nothing is on offer; TREADY may be high or low and it makes no difference until a beat is offered. ' + (st.stall ? 'The Receiver is armed to hold TREADY low for two cycles while a beat is waiting.' : 'The Receiver is ready, so the first beat will transfer the cycle it is offered.') };
+    }
+    const c = t - 1;
+    if (c >= rec.length) {
+      return { cycle: t, state: 'IDLE', color: IDLE, text: 'Packet complete: ' + n + ' beats, the last one closed by TLAST. TVALID is low again and the link is free for the next packet.' };
+    }
+    const l = rec[c].links[0];
+    if (l.x) {
+      let w = 0;
+      for (let j = c - 1; j >= 0 && rec[j].links[0].v && !rec[j].links[0].x && rec[j].links[0].beat.k === l.beat.k; j--) w++;
+      return {
+        cycle: t, state: 'T · beat ' + (l.beat.k + 1) + (l.beat.last ? ' · LAST' : ''), color: C_T,
+        text: 'TVALID and TREADY both high: beat ' + (l.beat.k + 1) + ' of ' + n + ' (' + l.beat.word + ') transfers on this rising edge.'
+          + (w ? ' It waited ' + w + ' cycle' + (w === 1 ? '' : 's') + ' for TREADY, and the Transmitter held TVALID and the data steady the whole time.' : '')
+          + (l2 ? ' ' + laneText(l.beat) : '')
+          + (l.beat.last ? ' TLAST is high, so this beat closes the packet.' : ''),
+      };
+    }
+    if (l.v) {
+      return {
+        cycle: t, state: 'STALL', color: AMBER,
+        text: 'TVALID is high and TREADY is low: a wait cycle, no transfer. The Transmitter cannot withdraw TVALID, so beat ' + (l.beat.k + 1) + ' (' + l.beat.word + ') stays on the wires until the Receiver is ready. TREADY low is the only backpressure AXI-Stream has.',
+      };
+    }
+    return {
+      cycle: t, state: 'GAP', color: IDLE,
+      text: 'The Transmitter has no beat ready this cycle, so TVALID is low even though TREADY is high. Nothing transfers: READY on its own moves nothing. TVALID may fall here only because the previous beat has already been accepted.',
+    };
+  }
+
+  traceL3(t) {
+    const S = this.sim(), rec = S.rec, n = S.beats.length;
+    if (t === 0) return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Idle. The slice and the FIFO are empty and every TREADY is high. ' + (this.state.stall ? 'The Receiver is armed to hold TREADY low for six cycles from the second cycle on.' : 'The Receiver never stalls, so the packet will stream straight through.') };
+    const c = t - 1;
+    if (c >= rec.length) return { cycle: t, state: 'IDLE', color: IDLE, text: 'All ' + n + ' beats have reached the Receiver, in order, and both buffers are empty again.' };
+    const r = rec[c], a = r.links[0], b = r.links[1], d = r.links[2];
+    const full = r.occ[1].length === 4;
+    const prev = c > 0 ? rec[c - 1] : null;
+    const aStall = a.v && !a.r, wasAStall = prev && prev.links[0].v && !prev.links[0].r;
+    const parts = [];
+    if (a.x) parts.push('Beat ' + (a.beat.k + 1) + ' enters the slice.');
+    else if (aStall) parts.push('The Transmitter holds beat ' + (a.beat.k + 1) + ' with TREADY low.');
+    if (b.x) parts.push('The slice hands beat ' + (b.beat.k + 1) + ' to the FIFO.');
+    else if (b.v) parts.push('The slice holds beat ' + (b.beat.k + 1) + ': the FIFO is full and its TREADY is low.');
+    if (d.x) parts.push('The Receiver takes beat ' + (d.beat.k + 1) + '.');
+    else if (d.v) parts.push('The Receiver holds TREADY low, so the FIFO keeps its oldest beat (' + (d.beat.k + 1) + ').');
+    if (aStall && !wasAStall) parts.push('The stall has reached the Transmitter: TREADY fell at the FIFO, then the slice, then here, one block per cycle.');
+    if (!aStall && wasAStall) parts.push('TREADY is back at the Transmitter, one cycle after the FIFO made room.');
+    const stalled = d.v && !d.r;
+    const state = aStall ? 'FULL · TX BLOCKED' : stalled ? 'BUFFERING' : full ? 'FULL' : prev && prev.links[2].v && !prev.links[2].r ? 'DRAINING' : 'FLOWING';
+    return { cycle: t, state, color: aStall || stalled ? AMBER : C_T, text: parts.join(' ') + ' FIFO level ' + r.occ[1].length + ' of 4.' };
+  }
+
+  traceL4(t) {
+    const S = this.sim(), rec = S.rec, st = this.state;
+    const contend = st.d0 === st.d1;
+    if (t === 0) {
+      return { cycle: 0, state: 'IDLE', color: IDLE, text: 'Idle. Transmitter 0 holds a three-beat packet for Receiver ' + st.d0 + ' and Transmitter 1 one for Receiver ' + st.d1 + '. ' + (contend ? 'Both want the same output, so its arbiter will have to pick one.' : 'Different outputs, so nothing has to be arbitrated.') };
+    }
+    const c = t - 1;
+    if (c >= rec.length) return { cycle: t, state: 'IDLE', color: IDLE, text: 'Both packets have been delivered, each whole and each closed by its own TLAST. Every grant is released.' };
+    const r = rec[c];
+    const parts = [];
+    let wait = false, arb = false;
+    [0, 1].forEach((i) => {
+      const l = r.inL[i];
+      if (l.x) {
+        parts.push('TX' + i + ' → RX' + l.d + ': beat ' + (l.beat.k + 1) + ' of ' + S.p[i].length + ' crosses the switch in this cycle, TID ' + i + ', TDEST ' + l.d + (l.beat.last ? ', TLAST releasing the grant.' : '.'));
+      } else if (l.v) {
+        wait = true;
+        if (r.grant[l.d] !== i) arb = true;
+        if (r.grant[l.d] !== i) parts.push('TX' + i + ' is not granted RX' + l.d + ': it holds TVALID high with TREADY low until TX' + r.grant[l.d] + '’s packet has finished.');
+        else parts.push('TX' + i + ' holds the grant but RX' + l.d + ' has TREADY low, so beat ' + (l.beat.k + 1) + ' waits.');
+      }
+    });
+    return { cycle: t, state: arb ? 'ARBITRATE' : wait ? 'WAIT' : 'ROUTE', color: wait ? AMBER : C_T, text: parts.join(' ') };
+  }
+
+  /* ---- Scenes ---- */
+  waveGeom(rowSpec, cyc, t) {
+    /* Single-bit rows are step lines; multi-bit buses are drawn the way a waveform viewer draws
+       them: one hexagon per run of held value, with a dashed mid line where nothing is driven. */
+    const CELL = 92, HI = 3, LO = 23, MID = 13, TW = 5;
+    const tint = (c) => c.replace(')', ' / 0.16)');
+    const waveRows = rowSpec.map((row) => {
+      const paths = [];
+      const texts = [];
+      const col = row.color || 'oklch(0.68 0.008 258)';
+      if (row.kind === 'clk') {
+        let d = '';
+        for (let i = 0; i < cyc; i++) {
+          const x0 = i * CELL, xm = x0 + CELL / 2, x1 = x0 + CELL;
+          d += 'M' + x0 + ',' + LO + ' L' + x0 + ',' + HI + ' L' + xm + ',' + HI + ' L' + xm + ',' + LO + ' L' + x1 + ',' + LO + ' ';
+        }
+        paths.push({ d, fill: 'none', stroke: 'oklch(0.42 0.012 258)', dash: 'none' });
+      } else if (row.kind === 'bus') {
+        let i = 0;
+        while (i < cyc) {
+          const v = row.values[i];
+          let j = i;
+          while (j + 1 < cyc && row.values[j + 1] === v) j++;
+          const x0 = i * CELL, x1 = (j + 1) * CELL;
+          if (v === '' || v === undefined || v === null) {
+            paths.push({ d: 'M' + x0 + ',' + MID + ' H' + x1, fill: 'none', stroke: 'oklch(0.34 0.01 258)', dash: '3 4' });
+          } else {
+            paths.push({
+              d: 'M' + x0 + ',' + MID + ' L' + (x0 + TW) + ',' + HI + ' H' + (x1 - TW) + ' L' + x1 + ',' + MID + ' L' + (x1 - TW) + ',' + LO + ' H' + (x0 + TW) + ' Z',
+              fill: tint(col), stroke: col, dash: 'none',
+            });
+            texts.push({ l: x0, w: x1 - x0, v, fill: col });
+          }
+          i = j + 1;
+        }
+      } else {
+        let d = '';
+        for (let i = 0; i < cyc; i++) {
+          const high = row.values[i] === 1;
+          const y = high ? HI : LO;
+          const x0 = i * CELL;
+          if (i > 0 && (row.values[i - 1] === 1) !== high) d += 'M' + x0 + ',' + (high ? LO : HI) + ' L' + x0 + ',' + y + ' ';
+          d += 'M' + x0 + ',' + y + ' H' + (x0 + CELL) + ' ';
+        }
+        paths.push({ d, fill: 'none', stroke: col, dash: 'none' });
+      }
+      return { name: row.name, color: col, w: cyc * CELL, paths, texts };
+    });
+    const waveHdr = Array.from({ length: cyc }, (_, i) => ({ label: 'T' + i, color: i === t ? ACC : 'oklch(0.48 0.01 258)' }));
+    return { waveRows, waveHdr };
+  }
+
+  /* L1, L2 and L3: one chain of links from Transmitter to Receiver. */
+  sceneChain() {
+    const st = this.state, t = st.t, lv = st.level === 'L5' ? 'L1' : st.level;
+    const S = this.sim();
+    const E = S.E, n = S.beats.length, beats = S.beats;
+    const rc = (i) => (i >= 1 && i - 1 < S.rec.length ? S.rec[i - 1] : null);
+    const cur = rc(t);
+    const G = lv === 'L3' ? G3 : G1;
+    const g = { out: [], back: [], labels: [], pads: [] };
+    const blocks = lv === 'L3' ? [G.tx, G.slice, G.fifo, G.rx] : [G.tx, G.rx];
+    const idleL = { v: false, r: true, beat: null, x: false };
+    for (let k = 0; k <= E; k++) drawLink(g, blocks[k].x + blocks[k].w, blocks[k + 1].x, G.cy, cur ? cur.links[k] : idleL);
+
+    const l0 = cur ? cur.links[0] : null, lE = cur ? cur.links[E] : null;
+    const done = !cur && t > 0;
+    const txState = done ? 'packet sent' : !cur ? 'armed · ' + n + ' beats' : l0.x ? 'beat ' + (l0.beat.k + 1) + ' of ' + n + ' sent' : l0.v ? 'holding beat ' + (l0.beat.k + 1) : cur.next >= n ? 'packet sent' : 'TVALID = 0';
+    const txCol = done || !cur ? IDLE : l0.x ? C_T : l0.v ? AMBER : IDLE;
+    const rxState = done ? 'packet received' : !cur ? 'TREADY = 1' : lE.x ? 'beat ' + (lE.beat.k + 1) + ' accepted' : lE.v ? 'TREADY = 0' : 'TREADY = ' + (lE.r ? 1 : 0);
+    const rxCol = done || !cur ? IDLE : lE.x ? C_T : lE.v ? AMBER : IDLE;
+    const nodes = [];
+    const txControls = lv === 'L1'
+      ? [{ label: 'GAP AFTER BEAT 2', on: st.bubble, color: C_T, onClick: () => this.patch({ bubble: !st.bubble, sel: 'tx' }) }]
+      : lv === 'L2'
+        ? [
+          { label: 'LEN ' + LENS[st.lenIdx] + ' BYTES', on: true, color: C_T, onClick: () => this.patch({ lenIdx: (st.lenIdx + 1) % LENS.length, sel: 'tx' }) },
+          { label: 'POSITION BYTE', on: st.pos, color: VIOLET, onClick: () => this.patch({ pos: !st.pos, sel: 'tx' }) },
+        ]
+        : [];
+    nodes.push({
+      key: 'tx', label: 'Transmitter', sub: 'packet source · AXI4-Stream',
+      range: lv === 'L2' ? '32-bit TDATA · ' + LENS[st.lenIdx] + ' bytes' : '32-bit TDATA · ' + n + ' beats',
+      accent: ACC, width: G.tx.w, height: G.tx.h, x: G.tx.x, y: G.tx.y, selected: st.sel === 'tx',
+      state: txState, stateColor: txCol, onClick: () => this.setState({ sel: 'tx' }), controls: txControls,
+    });
+    const slots = [];
+    if (lv === 'L3') {
+      const occ0 = cur ? cur.occ[0] : [], occ1 = cur ? cur.occ[1] : [];
+      nodes.push({
+        key: 'slice', label: 'register slice', sub: 'pipeline stage · one beat', range: 'ready bypass · +1 cycle',
+        accent: ACC, width: G.slice.w, height: G.slice.h, x: G.slice.x, y: G.slice.y, selected: st.sel === 'slice',
+        state: occ0.length ? 'holding beat ' + (occ0[0] + 1) : 'empty', stateColor: occ0.length ? C_T : IDLE,
+        onClick: () => this.setState({ sel: 'slice' }), controls: [],
+      });
+      nodes.push({
+        key: 'fifo', label: 'stream FIFO', sub: 'four beats deep', range: 'registered full flag',
+        accent: ACC, width: G.fifo.w, height: G.fifo.h, x: G.fifo.x, y: G.fifo.y, selected: st.sel === 'fifo',
+        state: 'level ' + occ1.length + ' of 4' + (occ1.length === 4 ? ' · FULL' : ''), stateColor: occ1.length === 4 ? AMBER : occ1.length ? C_T : IDLE,
+        onClick: () => this.setState({ sel: 'fifo' }), controls: [],
+      });
+      const sy = G.slice.y + G.slice.h + 12;
+      const slot = (x, w, k) => slots.push({
+        x, y: sy, w, label: k === undefined ? '' : 'b' + (k + 1),
+        bg: k === undefined ? 'oklch(0.155 0.012 258)' : 'color-mix(in oklch, ' + ACC + ' 16%, oklch(0.155 0.012 258))',
+        border: k === undefined ? 'oklch(0.3 0.012 258)' : 'color-mix(in oklch, ' + ACC + ' 52%, transparent)',
+        color: ACC,
+      });
+      slot(G.slice.x + 45, 60, occ0.length ? occ0[0] : undefined);
+      for (let s = 0; s < 4; s++) slot(G.fifo.x + 2 + s * 46, 40, s < occ1.length ? occ1[s] : undefined);
+    }
+    nodes.push({
+      key: 'rx', label: 'Receiver', sub: 'packet sink · AXI4-Stream', range: 'accepts when TREADY = 1',
+      accent: ACC, width: G.rx.w, height: G.rx.h, x: G.rx.x, y: G.rx.y, selected: st.sel === 'rx',
+      state: rxState, stateColor: rxCol, onClick: () => this.setState({ sel: 'rx' }),
+      controls: [{ label: lv === 'L3' ? 'STALL 6 CLK' : 'STALL 2 CLK', on: st.stall, color: AMBER, onClick: () => this.patch({ stall: !st.stall, sel: 'rx' }) }],
+    });
+
+    /* Packet panel: where each beat is right now. */
+    const names = lv === 'L3' ? ['SLICE', 'FIFO'] : [];
+    const beatState = (k) => {
+      if (!cur) return t === 0 ? { s: 'QUEUED', c: IDLE } : { s: 'DONE', c: OK };
+      let mv = null;
+      cur.links.forEach((l) => { if (l.v && l.beat && l.beat.k === k) mv = l.x ? 'x' : 's'; });
+      if (mv === 'x') return { s: 'MOVING', c: C_T };
+      if (mv === 's') return { s: 'HELD', c: AMBER };
+      const loc = cur.loc[k];
+      return loc === 0 ? { s: 'QUEUED', c: IDLE } : loc === E + 1 ? { s: 'DONE', c: OK } : { s: names[loc - 1], c: C_T };
+    };
+    const chipOf = (ln) => (ln.t === 'data'
+      ? { txt: h2(ln.v), bg: 'color-mix(in oklch, ' + ACC + ' 14%, oklch(0.20 0.011 258))', border: 'color-mix(in oklch, ' + ACC + ' 38%, transparent)', color: ACC }
+      : ln.t === 'pos'
+        ? { txt: 'POS', bg: 'color-mix(in oklch, ' + VIOLET + ' 14%, oklch(0.20 0.011 258))', border: 'color-mix(in oklch, ' + VIOLET + ' 38%, transparent)', color: VIOLET }
+        : { txt: 'NUL', bg: 'oklch(0.17 0.011 258)', border: 'oklch(0.26 0.011 258)', color: 'oklch(0.52 0.01 258)' });
+    const pktRows = beats.map((b) => {
+      const s = beatState(b.k);
+      return {
+        n: b.k + 1,
+        lanes: b.lanes.map(chipOf),
+        sig: 'KEEP ' + hx(b.keep) + ' · STRB ' + hx(b.strb),
+        last: b.last ? 'TLAST' : '',
+        status: s.s, stColor: s.c,
+        bg: s.s === 'MOVING' ? 'color-mix(in oklch, ' + ACC + ' 9%, oklch(0.20 0.011 258))' : s.s === 'HELD' ? 'color-mix(in oklch, ' + AMBER + ' 8%, oklch(0.20 0.011 258))' : 'oklch(0.20 0.011 258)',
+        border: s.s === 'MOVING' ? 'color-mix(in oklch, ' + ACC + ' 44%, transparent)' : s.s === 'HELD' ? 'color-mix(in oklch, ' + AMBER + ' 44%, transparent)' : 'oklch(0.26 0.011 258)',
+      };
+    });
+    const nBytes = lv === 'L2' ? LENS[st.lenIdx] : lv === 'L3' ? 24 : 16;
+
+    /* Waveform. */
+    const cyc = S.rec.length + 2;
+    const lk = (i, k) => { const r = rc(i); return r ? r.links[k] : null; };
+    const bit = (f) => Array.from({ length: cyc }, (_, i) => (f(i) ? 1 : 0));
+    const bus = (f) => Array.from({ length: cyc }, (_, i) => f(i) || '');
+    const vOf = (k) => (i) => { const l = lk(i, k); return !!(l && l.v); };
+    const rOf = (k) => (i) => { const l = lk(i, k); return l ? l.r : true; };
+    const dOf = (k) => (i) => { const l = lk(i, k); return l && l.v ? l.beat.word : ''; };
+    const kOf = (k) => (i) => { const l = lk(i, k); return l && l.v ? hx(l.beat.keep) : ''; };
+    const sOf = (k) => (i) => { const l = lk(i, k); return l && l.v ? hx(l.beat.strb) : ''; };
+    const lastOf = (k) => (i) => { const l = lk(i, k); return !!(l && l.v && l.beat.last); };
+    let rowSpec;
+    if (lv === 'L3') {
+      rowSpec = [
+        { name: 'ACLK', kind: 'clk' },
+        { name: 'TVALID · TX', kind: 'bit', color: C_T, values: bit(vOf(0)) },
+        { name: 'TREADY · TX', kind: 'bit', color: C_T, values: bit(rOf(0)) },
+        { name: 'TDATA · TX', kind: 'bus', color: VIOLET, values: bus(dOf(0)) },
+        { name: 'TVALID · slice', kind: 'bit', color: C_T, values: bit(vOf(1)) },
+        { name: 'TREADY · FIFO', kind: 'bit', color: C_T, values: bit(rOf(1)) },
+        { name: 'FIFO level', kind: 'bus', color: AMBER, values: bus((i) => { const r = rc(i); return r ? String(r.occ[1].length) : '0'; }) },
+        { name: 'TVALID · FIFO', kind: 'bit', color: C_T, values: bit(vOf(2)) },
+        { name: 'TREADY · RX', kind: 'bit', color: C_T, values: bit(rOf(2)) },
+        { name: 'TDATA · RX', kind: 'bus', color: VIOLET, values: bus(dOf(2)) },
+        { name: 'TLAST · RX', kind: 'bit', color: C_T, values: bit(lastOf(2)) },
+      ];
+    } else {
+      rowSpec = [
+        { name: 'ACLK', kind: 'clk' },
+        { name: 'TVALID', kind: 'bit', color: C_T, values: bit(vOf(0)) },
+        { name: 'TREADY', kind: 'bit', color: C_T, values: bit(rOf(0)) },
+        { name: 'TDATA', kind: 'bus', color: VIOLET, values: bus(dOf(0)) },
+      ].concat(lv === 'L2' ? [
+        { name: 'TKEEP', kind: 'bus', color: VIOLET, values: bus(kOf(0)) },
+        { name: 'TSTRB', kind: 'bus', color: VIOLET, values: bus(sOf(0)) },
+      ] : []).concat([
+        { name: 'TLAST', kind: 'bit', color: C_T, values: bit(lastOf(0)) },
+      ]);
+    }
+    const geo = this.waveGeom(rowSpec, cyc, t);
+
+    const phase = !cur ? 'IDLE'
+      : lv === 'L3' ? (cur.links[0].v && !cur.links[0].r ? 'FULL' : cur.links[2].v && !cur.links[2].r ? 'BUFFER' : 'FLOW')
+        : l0.x ? 'T' : l0.v ? 'STALL' : 'GAP';
+
+    /* Decode panel text. */
+    let decodeText;
+    if (lv === 'L3') {
+      const lab = ['TX → slice', 'slice → FIFO', 'FIFO → RX'];
+      decodeText = cur
+        ? cur.links.map((l, k) => lab[k] + ': TVALID ' + (l.v ? 1 : 0) + ' · TREADY ' + (l.r ? 1 : 0) + (l.x ? ' → transfer' : l.v ? ' → wait' : '')).join('. ') + '. READY on each link is decided by the block behind it.'
+        : 'Idle. Every TREADY is high because both buffers are empty. Stall the Receiver and watch TREADY fall from the right-hand link to the left.';
+    } else if (!cur) {
+      decodeText = t === 0
+        ? 'TVALID = 0. Nothing is on offer, so TREADY is irrelevant: a transfer needs both signals high on the same rising edge.'
+        : 'Packet delivered. TVALID is low and the link is idle.';
+    } else if (l0.x) {
+      decodeText = 'TVALID = 1 · TREADY = 1 → transfer. The beat on the wires, ' + l0.beat.word + ', is taken on this rising edge.' + (lv === 'L2' ? ' ' + laneText(l0.beat) : '');
+    } else if (l0.v) {
+      decodeText = 'TVALID = 1 · TREADY = 0 → wait. No transfer; the Transmitter holds TVALID and ' + l0.beat.word + ' steady. The beat is delayed, never lost.';
+    } else {
+      decodeText = 'TVALID = 0 · TREADY = 1 → nothing. A ready Receiver with nothing offered moves no data.';
+    }
+
+    const crumbs = lv === 'L3'
+      ? [
+        { label: 'TX', color: ACC, active: !!(cur && cur.links[0].v) },
+        { label: 'slice', color: ACC, active: !!(cur && (cur.occ[0].length || cur.links[1].v)) },
+        { label: 'FIFO', color: ACC, active: !!(cur && cur.occ[1].length) },
+        { label: 'RX', color: ACC, active: !!(cur && cur.links[2].x) },
+      ]
+      : [
+        { label: 'Transmitter', color: ACC, active: !!(cur && l0.v) },
+        { label: 'Receiver', color: ACC, active: !!(cur && lE.x) },
+      ];
+
+    const sub = lv === 'L2' ? LENS[st.lenIdx] + ' bytes' + (st.pos ? ' · position byte' : '') : lv === 'L3' ? '24 bytes · 6 beats' : '16 bytes · 4 beats';
+    return {
+      cw: G.w, ch: G.h,
+      topoLabel: lv === 'L3' ? 'TOPOLOGY · SLICE AND FIFO BETWEEN THE ENDS · click a block' : 'TOPOLOGY · click a block',
+      canvasNote: lv === 'L3'
+        ? 'Each link has the same two wires as L1: the payload bundle (TVALID, TDATA, TLAST) going right and TREADY coming back. The slots under the buffers show which beats they hold, oldest on the left. Amber is a beat on offer that has not been taken.'
+        : 'One Transmitter, one Receiver, one channel. The payload bundle (TVALID, TDATA, TLAST and from L2 TKEEP and TSTRB) travels right on the upper wire; TREADY comes back on the lower one and lights only on a transfer. There is no address, no read or write and no response: L2 adds byte lanes, L3 adds buffers, L4 adds routing.',
+      canvasNote2: '',
+      nodes, outEdges: g.out, backEdges: g.back, edgeLabels: g.labels, pads: g.pads, slots,
+      crumbs,
+      statusLine: st.level + ' · AXI4-Stream',
+      statusNote: sub + (lv === 'L3' ? ' → slice → FIFO → RX' : ' → RX'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase + (st.stall ? ' · stall armed' : ''),
+      decodeLabel: 'HANDSHAKE', decodeText,
+      waveScope: lv === 'L3' ? 'THREE LINKS AND THE FIFO LEVEL' : 'TRANSMITTER TO RECEIVER',
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: sub.toUpperCase() + (st.stall ? ' · STALLED' : ''),
+      showPkt: true, pktRows, pktTitle: 'PACKET · ' + nBytes + ' BYTES · ' + n + ' BEATS',
+      hasFlight: false, flightRows: [],
+    };
+  }
+
+  /* L4: two Transmitters, a switch, two Receivers. */
+  sceneL4() {
+    const st = this.state, t = st.t, G = G4;
+    const S = this.sim();
+    const cur = t >= 1 && t - 1 < S.rec.length ? S.rec[t - 1] : null;
+    const rc = (i) => (i >= 1 && i - 1 < S.rec.length ? S.rec[i - 1] : null);
+    const g = { out: [], back: [], labels: [], pads: [] };
+    const idleL = { v: false, r: true, beat: null, x: false, d: -1 };
+    const ex = (b) => 'TID ' + b.id + ' · TDEST ' + b.dest;
+    [0, 1].forEach((i) => drawLink(g, G.tx[i].x + G.tx[i].w, G.sw.x, G.cy[i], cur ? cur.inL[i] : idleL, { extra: ex }));
+    [0, 1].forEach((d) => drawLink(g, G.sw.x + G.sw.w, G.rx[d].x, G.cy[d], cur ? cur.outL[d] : idleL, { extra: ex }));
+    if (cur) {
+      [0, 1].forEach((i) => {
+        const l = cur.inL[i];
+        if (l.v && !l.x && cur.grant[l.d] !== i) g.labels.push({ x: G.tx[i].x + G.tx[i].w + 10, y: G.cy[i] + 27, label: 'not granted · waits', color: AMBER });
+      });
+    }
+    const dests = [st.d0, st.d1];
+    const contend = st.d0 === st.d1;
+    const waiting = !!(cur && cur.inL.some((l, i) => l.v && !l.x && cur.grant[l.d] !== i));
+    const sentOf = (i) => (cur ? cur.idx[i] + (cur.inL[i].x ? 1 : 0) : t === 0 ? 0 : S.p[i].length);
+    const m = S.p[0].length;
+    const nodes = [];
+    [0, 1].forEach((i) => {
+      const l = cur ? cur.inL[i] : null;
+      const fin = sentOf(i) >= m;
+      nodes.push({
+        key: 'tx' + i, label: 'Transmitter ' + i, sub: 'stream TID = ' + i, range: 'TDEST = ' + dests[i] + ' → RX' + dests[i], rangeColor: idC(i),
+        accent: ACC, width: G.tx[i].w, height: G.tx[i].h, x: G.tx[i].x, y: G.tx[i].y, selected: st.sel === 'tx' + i,
+        state: !cur ? (t === 0 ? 'armed · ' + m + ' beats' : 'packet sent') : l.x ? 'beat ' + (l.beat.k + 1) + ' of ' + m + ' sent' : l.v ? (cur.grant[l.d] !== i ? 'waiting for RX' + l.d : 'holding beat ' + (l.beat.k + 1)) : fin ? 'packet sent' : 'idle',
+        stateColor: !cur ? IDLE : l.x ? C_T : l.v ? AMBER : IDLE,
+        onClick: () => this.setState({ sel: 'tx' + i }),
+        controls: [{ label: 'TDEST ' + dests[i], on: true, color: idC(i), onClick: () => this.patch(i === 0 ? { d0: 1 - st.d0, sel: 'tx0' } : { d1: 1 - st.d1, sel: 'tx1' }) }],
+      });
+    });
+    const gtxt = cur ? [0, 1].map((d) => 'RX' + d + ' ← ' + (cur.grant[d] === null ? 'idle' : 'TX' + cur.grant[d])).join(' · ') : 'no grants';
+    nodes.push({
+      key: 'sw', label: 'stream switch', sub: 'TDEST decode · arbiter per output', range: 'packet grants · mux, no buffers',
+      accent: ACC, width: G.sw.w, height: G.sw.h, x: G.sw.x, y: G.sw.y, selected: st.sel === 'sw',
+      state: gtxt, stateColor: cur && (cur.grant[0] !== null || cur.grant[1] !== null) ? (waiting ? AMBER : C_T) : IDLE,
+      onClick: () => this.setState({ sel: 'sw' }),
+      controls: [{ label: 'TIE → TX' + st.prio, on: true, color: AMBER, onClick: () => this.patch({ prio: 1 - st.prio, sel: 'sw' }) }],
+    });
+    [0, 1].forEach((d) => {
+      const l = cur ? cur.outL[d] : null;
+      const stalled = st['sr' + d];
+      nodes.push({
+        key: 'rx' + d, label: 'Receiver ' + d, sub: 'packet sink · TDEST = ' + d, range: 'TDEST = ' + d,
+        accent: ACC, width: G.rx[d].w, height: G.rx[d].h, x: G.rx[d].x, y: G.rx[d].y, selected: st.sel === 'rx' + d,
+        state: !cur ? (t === 0 ? 'TREADY = 1' : 'done') : l.x ? 'beat ' + (l.beat.k + 1) + ' from TX' + l.from : l.v ? 'TREADY = 0' : 'TREADY = ' + (l.r ? 1 : 0),
+        stateColor: !cur ? IDLE : l.x ? C_T : l.v ? AMBER : IDLE,
+        onClick: () => this.setState({ sel: 'rx' + d }),
+        controls: [{ label: 'STALL 2 CLK', on: stalled, color: AMBER, onClick: () => this.patch(d === 0 ? { sr0: !st.sr0, sel: 'rx0' } : { sr1: !st.sr1, sel: 'rx1' }) }],
+      });
+    });
+
+    const cyc = S.rec.length + 2;
+    const bit = (f) => Array.from({ length: cyc }, (_, i) => (f(i) ? 1 : 0));
+    const bus = (f) => Array.from({ length: cyc }, (_, i) => f(i) || '');
+    const inOf = (i, k) => { const r = rc(k); return r ? r.inL[i] : null; };
+    const outOf = (d, k) => { const r = rc(k); return r ? r.outL[d] : null; };
+    const rowSpec = [{ name: 'ACLK', kind: 'clk' }];
+    [0, 1].forEach((i) => {
+      rowSpec.push({ name: 'TVALID · TX' + i, kind: 'bit', color: C_T, values: bit((k) => { const l = inOf(i, k); return !!(l && l.v); }) });
+      rowSpec.push({ name: 'TREADY · TX' + i, kind: 'bit', color: C_T, values: bit((k) => { const l = inOf(i, k); return l ? l.r : true; }) });
+    });
+    [0, 1].forEach((d) => {
+      rowSpec.push({ name: 'grant · RX' + d, kind: 'bus', color: AMBER, values: bus((k) => { const r = rc(k); return r && r.grant[d] !== null ? 'TX' + r.grant[d] : ''; }) });
+      rowSpec.push({ name: 'TVALID · RX' + d, kind: 'bit', color: C_T, values: bit((k) => { const l = outOf(d, k); return !!(l && l.v); }) });
+      rowSpec.push({ name: 'TREADY · RX' + d, kind: 'bit', color: C_T, values: bit((k) => { const l = outOf(d, k); return l ? l.r : true; }) });
+      rowSpec.push({ name: 'TDATA · RX' + d, kind: 'bus', color: VIOLET, values: bus((k) => { const l = outOf(d, k); return l && l.v ? l.beat.word : ''; }) });
+      rowSpec.push({ name: 'TID · TDEST · RX' + d, kind: 'bus', color: AMBER, values: bus((k) => { const l = outOf(d, k); return l && l.v ? 'ID' + l.beat.id + ' · D' + l.beat.dest : ''; }) });
+    });
+    const geo = this.waveGeom(rowSpec, cyc, t);
+
+    const phase = !cur ? 'IDLE' : waiting ? 'ARBITRATE' : cur.inL.some((l) => l.x) ? 'ROUTE' : 'WAIT';
+
+    const winner = st.prio;
+    const decodeText = contend
+      ? 'Both Transmitters are aimed at RX' + st.d0 + '. On a tie the arbiter goes to TX' + winner + ', so its whole packet crosses first; TX' + (1 - winner) + ' holds TVALID high and sees TREADY low until TLAST has released the grant. No data is lost and no beats of the two packets are interleaved.'
+      : 'TX0 → RX' + st.d0 + ' and TX1 → RX' + st.d1 + ': different outputs, so each arbiter has one requester and both packets cross in the same cycles. Aim both at one Receiver with the TDEST buttons to force an arbitration.';
+
+    const flightRows = [0, 1].map((i) => {
+      const sent = sentOf(i), len = S.p[i].length;
+      const l = cur ? cur.inL[i] : null;
+      const waitG = cur && l.v && !l.x && cur.grant[l.d] !== i;
+      const complete = sent >= len;
+      return {
+        id: 'TID = ' + i, addr: 'TDEST = ' + dests[i] + ' · RX' + dests[i], len: 'TX' + i + ' · ' + len + ' beats · ' + (len * 4) + ' bytes',
+        idColor: idC(i),
+        color: complete && t > 0 ? OK : waitG ? AMBER : cur && l.x ? C_T : 'oklch(0.62 0.01 258)',
+        border: complete && t > 0 ? 'color-mix(in oklch, ' + OK + ' 40%, transparent)' : waitG ? 'color-mix(in oklch, ' + AMBER + ' 44%, transparent)' : cur && !complete ? 'color-mix(in oklch, ' + idC(i) + ' 38%, transparent)' : 'oklch(0.26 0.011 258)',
+        state: t === 0 ? 'armed at the Transmitter' : complete ? 'complete · TLAST sent' : waitG ? 'waiting for the RX' + l.d + ' grant' : sent + ' of ' + len + ' beats sent',
+      };
+    });
+
+    return {
+      cw: G.w, ch: G.h,
+      topoLabel: 'TOPOLOGY · TWO STREAMS THROUGH ONE SWITCH · click a block',
+      canvasNote: 'Each Transmitter has its own link into the switch and each Receiver its own link out, so a link carries one packet at a time. TDEST chooses the output; the arbiter on that output grants one input for a whole packet. The switch is a mux, so a beat crosses it in the same cycle it leaves the Transmitter and reaches the Receiver.',
+      canvasNote2: 'The line above each wire is the TID and TDEST of the beat on it: lime is TID 0, crimson is TID 1. They are payload, shown only to read the picture. Wire colour still means channel, never stream. A real switch would normally add register slices at its ports; L3 shows what those do.',
+      nodes, outEdges: g.out, backEdges: g.back, edgeLabels: g.labels, pads: g.pads, slots: [],
+      crumbs: [
+        { label: 'TX0', color: idC(0), active: !!(cur && cur.inL[0].v) },
+        { label: 'TX1', color: idC(1), active: !!(cur && cur.inL[1].v) },
+        { label: contend ? 'arbiter · RX' + st.d0 : 'two outputs', color: contend ? AMBER : ACC, active: !!cur },
+        { label: 'RX0', color: ACC, active: !!(cur && cur.outL[0].x) },
+        { label: 'RX1', color: ACC, active: !!(cur && cur.outL[1].x) },
+      ],
+      statusLine: 'L4 · AXI4-Stream',
+      statusNote: 'TX0 → RX' + st.d0 + ' · TX1 → RX' + st.d1 + (contend ? ' · both on RX' + st.d0 : ' · no contention'),
+      clock: { cycle: t, phase, running: st.running, onStep: this.tick, onRun: this.run, onReset: this.reset },
+      phaseLine: 'T' + t + ' · ' + phase + (contend ? ' · tie → TX' + winner : ''),
+      decodeLabel: 'ROUTING', decodeText,
+      waveScope: 'BOTH TRANSMITTERS, THE GRANTS AND BOTH RECEIVERS',
+      waveRows: geo.waveRows, waveHdr: geo.waveHdr,
+      waveRev: (contend ? 'CONTENDED' : 'PARALLEL') + ' · 3 BEATS EACH',
+      showPkt: false, pktRows: [], pktTitle: '',
+      hasFlight: true, flightRows,
+    };
+  }
+
+  renderVals() {
+    const st = this.state;
+    const planned = st.level === 'L5';
+    const scene = st.level === 'L4' ? this.sceneL4() : this.sceneChain();
+    const info = INFO[st.sel] || INFO.tx;
+    const SEL = { L1: 'tx', L2: 'tx', L3: 'fifo', L4: 'sw', L5: 'tx' };
+    return Object.assign({
+      isNetwork: st.view === 'network', isReference: st.view === 'reference', isRoadmap: st.view === 'roadmap',
+      views: [
+        { id: 'network', label: 'Network', color: ACC },
+        { id: 'reference', label: 'Reference', color: VIOLET },
+        { id: 'roadmap', label: 'Roadmap', color: AMBER },
+      ],
+      view: st.view, onView: (id) => this.setState({ view: id }),
+      levels: LEVELS, level: st.level,
+      onLevel: (id) => this.patch({ level: id, sel: SEL[id] }),
+      levelTitle: TITLES[st.level], levelNote: NOTES[st.level],
+      levelLabel: st.level + ' · ' + (LEVELS.find((x) => x.id === st.level) || LEVELS[0]).name,
+      levelAccent: planned ? AMBER : ACC,
+      isPlanned: planned,
+      plannedNote: st.level + ' is not built yet — see Roadmap in the rail. The model below still runs L1.',
+      selName: info.name, selSub: info.sub, selProse: info.prose, selRules: info.rules,
+      selPorts: PORTS[st.sel] || PORTS.tx,
+      trace: st.trace.length ? st.trace : [this.traceFor(0)],
+      showWave: this.props.showWaveform !== false,
+      roadmap: ROADMAP, refSignals: REF_SIGNALS, refBlocks: REF_BLOCKS,
+    }, scene);
+  }
+}
+
+</script>
+</body>
+</html>
