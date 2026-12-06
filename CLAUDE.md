@@ -67,7 +67,7 @@ checked clear of both lists. Re-check both lists before picking any new hue.
   no retry.
 - TLAST ends a packet. TKEEP/TSTRB mark data, position and null bytes; byte 0 is
   in TDATA[7:0]. With no TKEEP, every byte counts.
-- TID names the stream and TDEST the route. A switch holds a grant until TLAST.
+- TID names the stream and TDEST the route. The explorer's switch holds a grant until TLAST, but the specification does not require arbitration only at TLAST boundaries: say "this switch", never a general rule.
 - Wire colour always means channel, never ID. IDs are badges, ledger rows and
   block state only.
 

@@ -103,7 +103,7 @@
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">TID · TDEST</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">TID names the stream a beat belongs to; TDEST names the Receiver it is bound for. Both are payload on every beat, not a response.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">register slice</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A one-beat pipeline register on the link. It costs a cycle of latency and cuts a long timing path in two.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">stream FIFO</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A queue that absorbs a stall. It keeps TREADY high while it has room and drops it when full.</span></div>
-<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">backpressure</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A Receiver holding TREADY low to slow the Transmitter. In a chain it moves upstream one block per cycle.</span></div>
+<div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.85 0.15 90)">backpressure</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">A Receiver holding TREADY low to slow the Transmitter. In a chain it travels upstream through each block. A register slice passes TREADY through, so the stall reaches the Transmitter when the FIFO ahead of the slice fills.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">stream switch</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Routes beats from several Transmitters to several Receivers by TDEST. Decode plus a mux, not a packet network.</span></div>
 <div style="display:flex;gap:12px;align-items:baseline"><span style="flex:none;width:104px;font:600 11.5px/1.5 'JetBrains Mono',monospace;color:oklch(0.78 0.14 255)">arbiter</span><span style="font-size:13px;line-height:1.55;color:oklch(0.66 0.008 258);text-wrap:pretty">Chooses which input gets an output. Here the grant covers a whole packet and is held until TLAST has gone.</span></div>
 </div>
@@ -321,7 +321,7 @@ const TITLES = {
 const NOTES = {
   L1: 'One AXI4-Stream link and its only rule: a beat transfers on the rising clock edge where TVALID and TREADY are both high. Press STALL 2 CLK to make the Receiver hold TREADY low while a beat is waiting, or GAP to make the Transmitter pause between beats. TLAST closes the four-beat packet.',
   L2: 'Beats have a fixed width but packets rarely do. TKEEP marks which byte lanes of a beat belong to the stream and TSTRB which of those carry data, so a 13-byte packet on a 4-byte bus ends in a beat with one live lane. Turn on POSITION BYTE to see the third kind of byte, one that keeps its place without carrying data.',
-  L3: 'Put a register slice and a four-deep FIFO between the two ends and stall the Receiver. TREADY drops at the FIFO first, then at the slice, then at the Transmitter: backpressure moves upstream one block per cycle, and nothing is lost or reordered on the way. Release the stall and the buffers drain in order.',
+  L3: 'Put a register slice and a four-deep FIFO between the two ends and stall the Receiver. The FIFO absorbs beats until it fills. Then TREADY drops at the FIFO, passes straight through the slice and drops at the Transmitter: backpressure moves upstream as buffers fill, and nothing is lost or reordered on the way. Release the stall and the buffers drain in order.',
   L4: 'Two Transmitters share a switch with two Receivers. TDEST picks the output; if both aim at the same one, its arbiter grants a whole packet and the other Transmitter holds TVALID high until TLAST releases the grant. TID tags every beat with the stream it came from.',
   L5: 'Planned. Width converters that repack TKEEP when a 32-bit stream meets a 128-bit one, asynchronous FIFOs between clock domains, and the TUSER sideband that rides alongside the data.',
 };
@@ -354,7 +354,7 @@ const ROADMAP = [
       { k: 'ADDS', v: 'Register slice (one beat, ready bypass) · stream FIFO (four beats, registered full flag)' },
       { k: 'SIGNALS', v: 'TREADY on three links, FIFO level' },
       { k: 'CONTROLS', v: 'STALL 6 CLK on the Receiver' },
-      { k: 'TEACHES', v: 'Backpressure travels upstream one block per cycle; buffers absorb a stall without losing or reordering beats; a slice buys timing at the cost of a cycle of latency' },
+      { k: 'TEACHES', v: 'Backpressure travels upstream as buffers fill; buffers absorb a stall without losing or reordering beats; a slice buys timing at the cost of a cycle of latency' },
     ],
   },
   {
@@ -364,7 +364,7 @@ const ROADMAP = [
       { k: 'ADDS', v: 'Second Transmitter and Receiver · stream switch with an arbiter per output' },
       { k: 'SIGNALS', v: 'TID, TDEST, grant' },
       { k: 'CONTROLS', v: 'TDEST per Transmitter; tie-break priority on the switch; STALL 2 CLK per Receiver' },
-      { k: 'TEACHES', v: 'Routing is a decode of TDEST, not an address map; the loser of an arbitration waits with TVALID high; a grant lasts until TLAST' },
+      { k: 'TEACHES', v: 'Routing is a decode of TDEST, not an address map; the loser of an arbitration waits with TVALID high; this switch holds a grant until TLAST, though the specification allows arbitration at any transfer' },
     ],
   },
   {
@@ -411,7 +411,7 @@ const PORTS = {
   sw: [
     { name: 'TDEST', note: 'in · read to choose the output port', color: AMBER },
     { name: 'TID', note: 'in · carried through unchanged', color: AMBER },
-    { name: 'grant[0], grant[1]', note: 'internal · one input per output, held to TLAST' },
+    { name: 'grant[0], grant[1]', note: 'internal · one input per output, held to TLAST in this switch' },
     { name: 'TVALID / TREADY', note: 'per port · muxed, no buffering', color: C_T },
   ],
   tx0: null, tx1: null, rx0: null, rx1: null,
@@ -486,7 +486,8 @@ const REF_SIGNALS = [
   { name: 'TID', meta: 'routing', color: AMBER, note: 'Names the stream a beat belongs to, so several streams can share one interface. It is payload on every beat, not a tag returned in a response, because AXI-Stream has no response.' },
   { name: 'TDEST', meta: 'routing', color: AMBER, note: 'Says where a beat is going. A switch decodes it to pick an output. What each value means is set by the system; the protocol only provides the signal.' },
   { name: 'TUSER', meta: 'sideband', color: AMBER, note: 'Optional user-defined sideband carried with the data. The protocol gives it no meaning and an interconnect only carries it. Planned for L5.' },
-  { name: 'ACLK / ARESETn', meta: 'global', note: 'One rising-edge clock per domain and an active-LOW reset. Every AXI-Stream signal is sampled on the rising edge of ACLK.' },
+  { name: 'TWAKEUP', meta: 'AXI5-Stream', note: 'An optional AXI5-Stream signal that wakes a clock-gated Receiver. This page models AXI4-Stream and does not use it.' },
+  { name: 'ACLK / ARESETn', meta: 'global', note: 'One rising-edge clock per domain and an active-LOW reset. Every AXI-Stream signal is sampled on the rising edge of ACLK. During reset the Transmitter must drive TVALID low. This page uses the specification\u2019s word transfer for what it calls a beat.' },
 ];
 
 const REF_BLOCKS = [
@@ -495,7 +496,7 @@ const REF_BLOCKS = [
   { name: 'register slice', meta: 'infrastructure', note: 'A one-beat pipeline stage on the link. It adds a cycle of latency to buy timing closure and, with a ready bypass, keeps one beat per cycle. Drawn at L3.' },
   { name: 'stream FIFO', meta: 'infrastructure', note: 'A queue that absorbs a Receiver stall. It holds TREADY high while it has room, so backpressure reaches the Transmitter only once it is full. Drawn at L3.' },
   { name: 'stream switch', meta: 'infrastructure', note: 'Routes beats from several Transmitters to several Receivers by TDEST. Still a mux: decode plus arbitration, not a packet network. Drawn at L4.' },
-  { name: 'arbiter', meta: 'infrastructure', note: 'The selection stage in front of each switch output. Two inputs asking for one output in the same cycle get one grant, and the grant lasts until TLAST. Drawn at L4.' },
+  { name: 'arbiter', meta: 'infrastructure', note: 'The selection stage in front of each switch output. Two inputs asking for one output in the same cycle get one grant. This switch holds the grant until TLAST, although the specification does not require arbitration only on TLAST boundaries. Drawn at L4.' },
   { name: 'width converter', meta: 'planned', note: 'An upsizer packs narrow beats into wide ones and a downsizer splits wide beats into narrow ones, rewriting TKEEP and TSTRB as it goes. Built at L5.' },
   { name: 'clock crossing', meta: 'planned', note: 'An asynchronous FIFO between two ACLK domains. It changes latency, never order. Built at L5.' },
 ];
@@ -741,7 +742,7 @@ class Component extends DCLogic {
     else if (b.v) parts.push('The slice holds beat ' + (b.beat.k + 1) + ': the FIFO is full and its TREADY is low.');
     if (d.x) parts.push('The Receiver takes beat ' + (d.beat.k + 1) + '.');
     else if (d.v) parts.push('The Receiver holds TREADY low, so the FIFO keeps its oldest beat (' + (d.beat.k + 1) + ').');
-    if (aStall && !wasAStall) parts.push('The stall has reached the Transmitter: TREADY fell at the FIFO, then the slice, then here, one block per cycle.');
+    if (aStall && !wasAStall) parts.push('The stall has reached the Transmitter: the FIFO is full, so TREADY fell at the FIFO and passed straight through the slice to here.');
     if (!aStall && wasAStall) parts.push('TREADY is back at the Transmitter, one cycle after the FIFO made room.');
     const stalled = d.v && !d.r;
     const state = aStall ? 'FULL · TX BLOCKED' : stalled ? 'BUFFERING' : full ? 'FULL' : prev && prev.links[2].v && !prev.links[2].r ? 'DRAINING' : 'FLOWING';
