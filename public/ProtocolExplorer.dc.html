@@ -273,6 +273,7 @@ const OK = 'oklch(0.80 0.15 155)';
 const GREY = 'oklch(0.34 0.01 258)';
 const DIM = 'oklch(0.5 0.01 258)';
 const IDLE = 'oklch(0.58 0.008 258)';
+const BRK = 'oklch(0.72 0.17 25)';
 const LBL = 'oklch(0.62 0.008 258)';
 const VIOLET = 'oklch(0.72 0.15 300)';
 /* ID tints (hues 122 and 357): badges, ledger rows and block state only. Wire colour always
@@ -633,6 +634,7 @@ class Component extends DCLogic {
     view: 'network',
     sel: 'tx',
     stall: false,
+    viol: false,
     bubble: false,
     lenIdx: 0,
     pos: false,
@@ -745,6 +747,9 @@ class Component extends DCLogic {
     if (aStall && !wasAStall) parts.push('The stall has reached the Transmitter: the FIFO is full, so TREADY fell at the FIFO and passed straight through the slice to here.');
     if (!aStall && wasAStall) parts.push('TREADY is back at the Transmitter, one cycle after the FIFO made room.');
     const stalled = d.v && !d.r;
+    if (this.state.viol && b.v && !b.x) {
+      return { cycle: t, state: 'OVERFLOW', color: BRK, text: 'Broken rule: the FIFO held TREADY high while full. The slice offers beat ' + (b.beat.k + 1) + ' with TVALID high and the FIFO’s TREADY high, so the beat transfers, but all four slots are taken and it is dropped. A transfer is final once TVALID and TREADY are both high, so a FIFO has to drive TREADY low when it cannot accept another beat.' };
+    }
     const state = aStall ? 'FULL · TX BLOCKED' : stalled ? 'BUFFERING' : full ? 'FULL' : prev && prev.links[2].v && !prev.links[2].r ? 'DRAINING' : 'FLOWING';
     return { cycle: t, state, color: aStall || stalled ? AMBER : C_T, text: parts.join(' ') + ' FIFO level ' + r.occ[1].length + ' of 4.' };
   }
@@ -771,6 +776,9 @@ class Component extends DCLogic {
         else parts.push('TX' + i + ' holds the grant but RX' + l.d + ' has TREADY low, so beat ' + (l.beat.k + 1) + ' waits.');
       }
     });
+    if (st.viol && contend && arb && c >= 1) {
+      return { cycle: t, state: 'INTERLEAVE', color: BRK, text: 'Broken rule: the arbiter took the grant for RX' + st.d0 + ' away from the packet in progress before its TLAST and handed it to the other Transmitter, so beats of two packets alternate on one output. AXI4-Stream allows that only when the Receiver sorts beats by TID; this one closes a packet at the first TLAST, so both packets arrive corrupt. A packet-aware arbiter holds its grant until TLAST.' };
+    }
     return { cycle: t, state: arb ? 'ARBITRATE' : wait ? 'WAIT' : 'ROUTE', color: wait ? AMBER : C_T, text: parts.join(' ') };
   }
 
@@ -873,7 +881,7 @@ class Component extends DCLogic {
         key: 'fifo', label: 'stream FIFO', sub: 'four beats deep', range: 'registered full flag',
         accent: ACC, width: G.fifo.w, height: G.fifo.h, x: G.fifo.x, y: G.fifo.y, selected: st.sel === 'fifo',
         state: 'level ' + occ1.length + ' of 4' + (occ1.length === 4 ? ' · FULL' : ''), stateColor: occ1.length === 4 ? AMBER : occ1.length ? C_T : IDLE,
-        onClick: () => this.setState({ sel: 'fifo' }), controls: [],
+        onClick: () => this.setState({ sel: 'fifo' }), controls: [{ label: 'BREAK IT: IGNORE FULL', on: st.viol, color: BRK, onClick: () => this.patch({ viol: !st.viol, sel: 'fifo' }) }],
       });
       const sy = G.slice.y + G.slice.h + 12;
       const slot = (x, w, k) => slots.push({
@@ -1062,7 +1070,8 @@ class Component extends DCLogic {
       accent: ACC, width: G.sw.w, height: G.sw.h, x: G.sw.x, y: G.sw.y, selected: st.sel === 'sw',
       state: gtxt, stateColor: cur && (cur.grant[0] !== null || cur.grant[1] !== null) ? (waiting ? AMBER : C_T) : IDLE,
       onClick: () => this.setState({ sel: 'sw' }),
-      controls: [{ label: 'TIE → TX' + st.prio, on: true, color: AMBER, onClick: () => this.patch({ prio: 1 - st.prio, sel: 'sw' }) }],
+      controls: [{ label: 'TIE → TX' + st.prio, on: true, color: AMBER, onClick: () => this.patch({ prio: 1 - st.prio, sel: 'sw' }) },
+        { label: 'BREAK IT: INTERLEAVE', on: st.viol, color: BRK, onClick: () => this.patch({ viol: !st.viol, sel: 'sw' }) }],
     });
     [0, 1].forEach((d) => {
       const l = cur ? cur.outL[d] : null;
@@ -1158,7 +1167,7 @@ class Component extends DCLogic {
       ],
       view: st.view, onView: (id) => this.setState({ view: id }),
       levels: LEVELS, level: st.level,
-      onLevel: (id) => this.patch({ level: id, sel: SEL[id] }),
+      onLevel: (id) => this.patch({ level: id, sel: SEL[id], viol: false }),
       levelTitle: TITLES[st.level], levelNote: NOTES[st.level],
       levelLabel: st.level + ' · ' + (LEVELS.find((x) => x.id === st.level) || LEVELS[0]).name,
       levelAccent: planned ? AMBER : ACC,
