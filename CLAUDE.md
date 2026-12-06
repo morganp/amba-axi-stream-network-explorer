@@ -70,3 +70,7 @@ checked clear of both lists. Re-check both lists before picking any new hue.
 - TID names the stream and TDEST the route. A switch holds a grant until TLAST.
 - Wire colour always means channel, never ID. IDs are badges, ledger rows and
   block state only.
+
+## Claude Code fallback
+
+If `super_inline_html` is unavailable and you are in Claude Code, rebuild with `tools/bundle.py from-dc` (see usage in that file). It is checked against the artifact bundle: the output differs only by the splash thumbnail. The blog copies `public/ProtocolExplorer.html` and renames it to `AXI-Stream-Network-Explorer.html`.
